@@ -386,10 +386,35 @@ async def index() -> str:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def normalize_target(target: str) -> str:
-    target = target.strip().lower()
-    target = re.sub(r"^https?://", "", target)
-    target = target.split("/")[0]
-    return target
+    raw = str(target or "").strip().lower()
+    if not raw:
+        return ""
+
+    # Keep raw IP literals intact (including bracketed IPv6) before URL parsing.
+    bracket_ipv6 = raw[1:-1] if raw.startswith("[") and raw.endswith("]") else ""
+    if is_ip_target(raw):
+        return raw
+    if bracket_ipv6 and is_ip_target(bracket_ipv6):
+        return bracket_ipv6
+
+    try:
+        parsed = urlparse(raw if "://" in raw else f"https://{raw}")
+        host = parsed.hostname or raw
+    except Exception:
+        host = raw
+
+    host = host.strip().strip(".")
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+
+    # Fallback cleanup for malformed host:port inputs that survived parsing.
+    if ":" in host and host.count(":") == 1:
+        left, right = host.rsplit(":", 1)
+        if right.isdigit():
+            host = left
+
+    host = host.split("/")[0].split("?")[0].split("#")[0].strip().strip(".")
+    return host
 
 
 def parse_dn(dn_seq: Any) -> str:

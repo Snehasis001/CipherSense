@@ -1205,6 +1205,14 @@
         : window.location.origin;
       return normalizeBackendUrl(param || stored || defaultBackend);
     }
+    const PROFILE_TARGET_FAMILIES = {
+      "pnb.bank.in": {
+        banking: "pnb.bank.in",
+        payments: "api.pnbpayments.in",
+        swift: "swift-gateway.pnb.bank.in",
+        auth: "corp-auth.pnbsecure.in"
+      }
+    };
     const initialBackendUrl = getInitialBackendUrl();
     const state = {
       target: "pnb.bank.in", startDate: defaultDateRange.start, endDate: defaultDateRange.end, discoveryTab: "domains", workflow: "all", search: "", progress: 0,
@@ -1219,6 +1227,20 @@
     };
 
     function clone(value) { return JSON.parse(JSON.stringify(value)); }
+    function resolveKnownProfileBase(rawTarget) {
+      const normalized = normalizeTargetInput(rawTarget);
+      for (const [base, mapping] of Object.entries(PROFILE_TARGET_FAMILIES)) {
+        if (normalized === base) return base;
+        for (const mappedTarget of Object.values(mapping || {})) {
+          const cleaned = normalizeTargetInput(mappedTarget);
+          if (!cleaned) continue;
+          if (normalized === cleaned || normalized.endsWith(`.${cleaned}`)) {
+            return base;
+          }
+        }
+      }
+      return "";
+    }
     function normalizeTargetInput(rawTarget) {
       let target = String(rawTarget || "").trim().toLowerCase();
       target = target.replace(/^https?:\/\//, "").split("/")[0].replace(/\.+$/, "");
@@ -1228,6 +1250,8 @@
     }
     function deriveQuickTargetBase(rawTarget) {
       const normalized = normalizeTargetInput(rawTarget);
+      const knownBase = resolveKnownProfileBase(normalized);
+      if (knownBase) return knownBase;
       const parts = normalized.split(".");
       if (parts.length <= 2) return normalized;
       const functionalPrefixes = new Set(["www", "api", "payments", "swift", "swift-gateway", "auth", "corp-auth", "login", "sso", "identity", "gateway", "vpn", "mobile", "internet-banking"]);
@@ -1238,14 +1262,7 @@
     }
     function getProfilePreferredTarget(base, profile) {
       const normalizedBase = normalizeTargetInput(base);
-      const knownTargets = {
-        "pnb.bank.in": {
-          banking: "pnb.bank.in",
-          payments: "api.pnbpayments.in",
-          swift: "swift-gateway.pnb.bank.in",
-          auth: "corp-auth.pnbsecure.in"
-        }
-      };
+      const knownTargets = PROFILE_TARGET_FAMILIES;
       if (knownTargets[normalizedBase] && knownTargets[normalizedBase][profile]) {
         return knownTargets[normalizedBase][profile];
       }
@@ -1286,13 +1303,18 @@
       for (const candidate of candidates) {
         if (scenarioLibrary[candidate]) return candidate;
       }
-      return scenarioLibrary[target] ? target : "pnb.bank.in";
+      if (scenarioLibrary[target]) return target;
+      if (scenarioLibrary[base]) return base;
+      return normalizeTargetInput(target);
     }
     function buildScanCandidates(target, profile = "banking") {
       const normalized = normalizeTargetInput(target);
       const base = deriveQuickTargetBase(normalized);
       const firstLabel = normalized.split(".")[0];
-      const candidates = [normalized, getProfilePreferredTarget(base, profile)];
+      const candidates = [normalized, getProfilePreferredTarget(base, profile), base, `www.${base}`];
+      if (PROFILE_TARGET_FAMILIES[base]) {
+        candidates.push(...Object.values(PROFILE_TARGET_FAMILIES[base]));
+      }
       if (firstLabel === "api" || firstLabel === "payments") {
         candidates.push(`payments.${base}`, `api-gateway.${base}`, `gateway.${base}`);
       } else if (firstLabel === "swift" || firstLabel === "swift-gateway") {
@@ -1326,12 +1348,15 @@
       const normalized = normalizeTargetInput(target);
       const base = deriveQuickTargetBase(normalized);
       const rescue = profile === "payments"
-        ? [getProfilePreferredTarget(base, "payments"), `api.${base}`, `payments.${base}`, `api-gateway.${base}`, `gateway.${base}`]
+        ? [getProfilePreferredTarget(base, "payments"), `api.${base}`, `payments.${base}`, `api-gateway.${base}`, `gateway.${base}`, base, `www.${base}`]
         : profile === "swift"
-        ? [getProfilePreferredTarget(base, "swift"), `swift.${base}`, `swift-gateway.${base}`, `treasury.${base}`]
+        ? [getProfilePreferredTarget(base, "swift"), `swift.${base}`, `swift-gateway.${base}`, `treasury.${base}`, base, `www.${base}`]
         : profile === "auth"
-        ? [getProfilePreferredTarget(base, "auth"), `corp-auth.${base}`, `auth.${base}`, `login.${base}`, `sso.${base}`, `identity.${base}`]
+        ? [getProfilePreferredTarget(base, "auth"), `corp-auth.${base}`, `auth.${base}`, `login.${base}`, `sso.${base}`, `identity.${base}`, base, `www.${base}`]
         : [getProfilePreferredTarget(base, "banking"), base, `www.${base}`, `internet-banking.${base}`, `online.${base}`];
+      if (PROFILE_TARGET_FAMILIES[base]) {
+        rescue.push(...Object.values(PROFILE_TARGET_FAMILIES[base]));
+      }
       const blocked = new Set((existing || []).map((item) => normalizeTargetInput(item)));
       const unique = [];
       const seen = new Set();
@@ -1503,7 +1528,10 @@
           summary: state.liveScenario.summary || {}
         };
       }
-      const scenario = scenarioLibrary[state.target] || scenarioLibrary["pnb.bank.in"];
+      const scenario = scenarioLibrary[state.target] || scenarioLibrary[resolveKnownProfileBase(state.target)];
+      if (!scenario) {
+        return { scannedAt: new Date().toISOString(), assets: [] };
+      }
       return { scannedAt: scenario.scannedAt, assets: enhanceAssets(clone(scenario.assets)) };
     }
     function formatTier(score) { if (score < 400) return "Legacy"; if (score <= 700) return "Standard"; return "Elite-PQC"; }
@@ -1919,9 +1947,9 @@
       updateQuickTargetMappings(target);
       const dateFix = normalizeScanDateInputs();
       state.validationMode = document.getElementById("validationMode")?.value || "fast";
-      const strictCandidateLimit = 1;
-      const strictTimeoutMs = state.activeQuickProfile === "banking" ? 70000 : 22000;
-      const fastCandidateLimit = state.activeQuickProfile === "banking" ? 2 : 1;
+      const strictCandidateLimit = state.activeQuickProfile === "banking" ? 1 : 2;
+      const strictTimeoutMs = state.activeQuickProfile === "banking" ? 70000 : 32000;
+      const fastCandidateLimit = state.activeQuickProfile === "banking" ? 2 : 3;
       const modeConfig = state.validationMode === "strict"
         ? { includeCt: true, includeLinks: true, includePassive: true, includeAiDiscovery: true, discoveryDepth: 2, maxSubdomains: 30, requestTimeoutMs: strictTimeoutMs, candidateLimit: strictCandidateLimit }
         : state.validationMode === "balanced"
@@ -1967,12 +1995,19 @@
         let successfulTarget = "";
         let rescueUsed = false;
         let validationFallbackUsed = "";
+        let profileFallbackUsed = false;
         let lastError = "No assets discovered.";
         const isAcceptable = (payload) => {
+          const hasAssets = Boolean(payload?.assets?.length);
+          if (!hasAssets) return false;
           const profileAssetCount = payload?.assets?.length
             ? payload.assets.filter((asset) => assetMatchesProfile(asset.assetName, state.activeQuickProfile)).length
             : 0;
-          return Boolean(payload?.assets?.length && (state.activeQuickProfile === "banking" || profileAssetCount > 0));
+          if (state.activeQuickProfile === "banking" || profileAssetCount > 0) {
+            return true;
+          }
+          profileFallbackUsed = true;
+          return true;
         };
         for (const candidate of scanCandidates) {
           try {
@@ -2030,9 +2065,6 @@
           } catch (error) {
             if (error?.message) lastError = error.message;
           }
-        }
-        if (!result && state.validationMode === "fast" && state.activeQuickProfile !== "banking") {
-          throw new Error(lastError || "No reachable TLS assets found for target.");
         }
         if (!result) {
           const strictRescue = {
@@ -2101,8 +2133,11 @@
         const retryNote = switchedTarget ? ` Profile host unavailable; scanned ${state.target} instead.` : "";
         const rescueNote = rescueUsed ? " Auto-retry rescue mode engaged." : "";
         const validationNote = validationFallbackUsed ? ` Validation fallback used: ${validationFallbackUsed}.` : "";
+        const profileCoverageNote = profileFallbackUsed && state.activeQuickProfile !== "banking"
+          ? " Exact profile-tagged hosts were limited, so closest reachable TLS assets were used."
+          : "";
         const profileNote = state.activeQuickProfile !== "banking" ? ` ${state.activeQuickProfile.toUpperCase()} profile active.` : "";
-        document.getElementById("scanStatus").textContent = `Live scan completed for ${state.target}. Real assets discovered: ${result.assets.length}.${linkText}${sourceText} Profile score ${profileMetrics.score} (${profileMetrics.tier}).${confidenceText}${retryNote}${rescueNote}${validationNote}${profileNote}`;
+        document.getElementById("scanStatus").textContent = `Live scan completed for ${state.target}. Real assets discovered: ${result.assets.length}.${linkText}${sourceText} Profile score ${profileMetrics.score} (${profileMetrics.tier}).${confidenceText}${retryNote}${rescueNote}${validationNote}${profileCoverageNote}${profileNote}`;
         updateQuickTargetMappings(state.target);
         document.querySelectorAll("#quickTargets .chip").forEach((chip) => chip.classList.toggle("active", chip.dataset.profile === state.activeQuickProfile));
         rerender();
