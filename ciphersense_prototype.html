@@ -1518,7 +1518,7 @@
       };
     }
     function getCurrentScenario() {
-      if (state.liveScenario && state.liveScenario.assets && state.liveScenario.assets.length) {
+      if (state.liveScenario && Array.isArray(state.liveScenario.assets)) {
         const liveAssets = clone(state.liveScenario.assets).map(normalizeAssetForUi);
         return {
           scannedAt: state.liveScenario.scannedAt || new Date().toISOString(),
@@ -1978,6 +1978,7 @@
             target: scanTarget,
             start_date: state.startDate,
             end_date: state.endDate,
+            profile_scope: state.activeQuickProfile,
             include_ct_logs: config.includeCt,
             include_link_discovery: config.includeLinks,
             include_passive_intel: config.includePassive,
@@ -1995,7 +1996,6 @@
         let successfulTarget = "";
         let rescueUsed = false;
         let validationFallbackUsed = "";
-        let profileFallbackUsed = false;
         let lastError = "No assets discovered.";
         const isAcceptable = (payload) => {
           const hasAssets = Boolean(payload?.assets?.length);
@@ -2003,11 +2003,10 @@
           const profileAssetCount = payload?.assets?.length
             ? payload.assets.filter((asset) => assetMatchesProfile(asset.assetName, state.activeQuickProfile)).length
             : 0;
-          if (state.activeQuickProfile === "banking" || profileAssetCount > 0) {
-            return true;
-          }
-          profileFallbackUsed = true;
-          return true;
+          if (state.activeQuickProfile === "banking") return true;
+          if (profileAssetCount > 0) return true;
+          const backendProfile = payload?.summary?.sourceCoverage?.profileScope;
+          return backendProfile === state.activeQuickProfile;
         };
         for (const candidate of scanCandidates) {
           try {
@@ -2108,11 +2107,8 @@
         if (!result) {
           throw new Error(lastError);
         }
-        const switchedTarget = successfulTarget && successfulTarget !== state.target;
-        if (switchedTarget) {
-          state.target = successfulTarget;
-          if (targetInput) targetInput.value = successfulTarget;
-        }
+        const scannedTarget = successfulTarget || state.target;
+        const switchedTarget = scannedTarget !== state.target;
         state.liveScenario = result;
         state.progress = 100;
         document.getElementById("scanProgress").style.width = "100%";
@@ -2130,25 +2126,32 @@
           ? ` Sources -> DNS ${sourceCoverage.dnsBruteforce || 0}, CT ${sourceCoverage.ctLogs || 0}, Passive ${sourceCoverage.passiveIntel || 0}, AI ${sourceCoverage.aiDiscovery || 0}.`
           : "";
         const confidenceText = typeof confidence === "number" ? ` AI confidence ${confidence}% (${result.summary?.validationMode || state.validationMode}).` : "";
-        const retryNote = switchedTarget ? ` Profile host unavailable; scanned ${state.target} instead.` : "";
+        const retryNote = switchedTarget ? ` Profile host unavailable; scanned ${scannedTarget} instead.` : "";
         const rescueNote = rescueUsed ? " Auto-retry rescue mode engaged." : "";
         const validationNote = validationFallbackUsed ? ` Validation fallback used: ${validationFallbackUsed}.` : "";
-        const profileCoverageNote = profileFallbackUsed && state.activeQuickProfile !== "banking"
-          ? " Exact profile-tagged hosts were limited, so closest reachable TLS assets were used."
-          : "";
         const profileNote = state.activeQuickProfile !== "banking" ? ` ${state.activeQuickProfile.toUpperCase()} profile active.` : "";
-        document.getElementById("scanStatus").textContent = `Live scan completed for ${state.target}. Real assets discovered: ${result.assets.length}.${linkText}${sourceText} Profile score ${profileMetrics.score} (${profileMetrics.tier}).${confidenceText}${retryNote}${rescueNote}${validationNote}${profileCoverageNote}${profileNote}`;
+        document.getElementById("scanStatus").textContent = `Live scan completed for ${state.target}. Real assets discovered: ${result.assets.length}.${linkText}${sourceText} Profile score ${profileMetrics.score} (${profileMetrics.tier}).${confidenceText}${retryNote}${rescueNote}${validationNote}${profileNote}`;
         updateQuickTargetMappings(state.target);
         document.querySelectorAll("#quickTargets .chip").forEach((chip) => chip.classList.toggle("active", chip.dataset.profile === state.activeQuickProfile));
         rerender();
       } catch (error) {
-        state.liveScenario = null;
-        state.target = resolveScenarioFallback(target, state.activeQuickProfile);
-        updateQuickTargetMappings(state.target);
         const errorMessage = String(error?.message || "Unknown scan error");
         const timeoutHit = /timed out/i.test(errorMessage);
         const noReachableAssets = /no reachable tls assets found for target/i.test(errorMessage);
         const backendUnreachable = /backend_unreachable|failed to fetch|networkerror|connection refused|503/i.test(errorMessage.toLowerCase());
+        if (noReachableAssets) {
+          state.liveScenario = {
+            scannedAt: new Date().toISOString(),
+            assets: [],
+            enterpriseScore: 0,
+            enterpriseTier: "Legacy",
+            summary: {}
+          };
+        } else {
+          state.liveScenario = null;
+          state.target = resolveScenarioFallback(target, state.activeQuickProfile);
+          updateQuickTargetMappings(state.target);
+        }
         if (timeoutHit) {
           setBackendBadge(true, "Backend status: Busy (scan timeout)");
           const helperMsg = document.getElementById("helperMsg");
@@ -2170,7 +2173,7 @@
           ? " You opened this with file://. Run via npm run dev and open http://127.0.0.1:5173 for live backend access."
           : "";
         if (noReachableAssets) {
-          document.getElementById("scanStatus").textContent = `Scan completed but target has no reachable TLS assets (${errorMessage}). Switched to built-in demo dataset so presentation continues. Try target root domain or Banking profile.${fileModeHint}`;
+          document.getElementById("scanStatus").textContent = `Scan completed but target has no reachable TLS assets (${errorMessage}). No demo fallback was applied. Try target root domain, Balanced/Strict mode, or verify DNS/TLS exposure.${fileModeHint}`;
         } else {
           document.getElementById("scanStatus").textContent = `Live backend scan unavailable (${errorMessage}). Switched to built-in demo dataset so presentation continues. If backend is running, try Fast Scan and run again.${fileModeHint}`;
         }

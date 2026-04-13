@@ -268,6 +268,7 @@ class ScanRequest(BaseModel):
     internal_inventory: list[str] = Field(default_factory=list)
     use_ai_validation: bool = True
     validation_mode: str = "balanced"
+    profile_scope: str | None = None
 
 
 class AIRequest(BaseModel):
@@ -463,6 +464,13 @@ def normalize_validation_mode(mode: str) -> str:
     if lowered not in {"fast", "balanced", "strict"}:
         return "balanced"
     return lowered
+
+
+def normalize_profile_scope(scope: str | None) -> str:
+    lowered = str(scope or "").strip().lower()
+    if lowered in {"banking", "payments", "swift", "auth"}:
+        return lowered
+    return ""
 
 
 def confidence_level(score: int) -> str:
@@ -2146,7 +2154,8 @@ async def whois_endpoint(domain: str) -> dict[str, Any]:
 async def run_scan(payload: ScanRequest) -> dict[str, Any]:
     target = normalize_target(payload.target)
     base_domain = extract_base_domain(target)
-    profile_scope = infer_profile_scope(target, base_domain)
+    requested_profile_scope = normalize_profile_scope(payload.profile_scope)
+    profile_scope = requested_profile_scope or infer_profile_scope(target, base_domain)
     validation_mode = normalize_validation_mode(payload.validation_mode)
     serverless_runtime = bool(os.getenv("VERCEL") or os.getenv("AWS_EXECUTION_ENV") or os.getenv("LAMBDA_TASK_ROOT"))
     include_ct_logs = payload.include_ct_logs
