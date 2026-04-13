@@ -1,0 +1,13 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package.json dev-server.js ciphersense_prototype.html ./
+
+ENV PORT=5173
+ENV BACKEND_HOST=backend
+ENV BACKEND_PORT=8000
+
+EXPOSE 5173
+
+CMD ["node", "dev-server.js"]

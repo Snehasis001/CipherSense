@@ -1,0 +1,2352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CipherSense | Quantum Readiness Scanner</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap');
+    :root {
+      --bg: #06131f;
+      --bg-alt: #0b1d2c;
+      --panel: rgba(10, 25, 40, 0.86);
+      --panel-strong: rgba(7, 19, 31, 0.96);
+      --line: rgba(117, 162, 204, 0.18);
+      --text: #eaf3fb;
+      --muted: #8fa9c1;
+      --elite: #4be3a6;
+      --standard: #f5bf4b;
+      --legacy: #ff9559;
+      --critical: #ff5f6d;
+      --accent: #68d8ff;
+      --accent-2: #8effc8;
+      --glow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 24px 80px rgba(0, 0, 0, 0.28);
+      --radius: 24px;
+      --mono: "Consolas", "SFMono-Regular", "Liberation Mono", monospace;
+      --sans: "Manrope", "Trebuchet MS", "Segoe UI", "Tahoma", sans-serif;
+      --serif: "Fraunces", "Cambria", "Georgia", serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(54, 164, 255, 0.22), transparent 30%),
+        radial-gradient(circle at top right, rgba(58, 227, 166, 0.14), transparent 28%),
+        linear-gradient(135deg, #04111c 0%, #08192a 45%, #0b1322 100%);
+      min-height: 100vh;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 56px 56px;
+      pointer-events: none;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 95%);
+    }
+    a { color: inherit; text-decoration: none; }
+    .app-shell { display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: 100vh; }
+    .app-shell > * { min-width: 0; }
+    .sidebar {
+      position: sticky; top: 0; height: 100vh; padding: 28px 20px; border-right: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(4, 13, 22, 0.96), rgba(6, 18, 29, 0.88));
+      backdrop-filter: blur(18px); overflow-y: auto;
+    }
+    .brand {
+      padding: 18px; border: 1px solid var(--line); border-radius: 28px;
+      background: linear-gradient(180deg, rgba(20, 42, 63, 0.8), rgba(7, 18, 29, 0.9));
+      box-shadow: var(--glow); margin-bottom: 18px;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 0.18em;
+      color: var(--accent-2); font-size: 11px; margin-bottom: 10px;
+    }
+    .brand h1 { margin: 0; font-family: var(--serif); font-size: 34px; letter-spacing: 0.02em; }
+    .brand p { margin: 10px 0 0; color: var(--muted); line-height: 1.55; font-size: 14px; }
+    .pulse {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--accent-2);
+      box-shadow: 0 0 0 0 rgba(142, 255, 200, 0.6); animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(142, 255, 200, 0.6); }
+      70% { box-shadow: 0 0 0 12px rgba(142, 255, 200, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(142, 255, 200, 0); }
+    }
+    .nav-list { display: grid; gap: 8px; margin: 18px 0; }
+    .nav-item { padding: 12px 14px; border: 1px solid transparent; border-radius: 16px; color: #d7e4f0; transition: 0.2s ease; font-size: 14px; }
+    .nav-item:hover, .nav-item.active { border-color: rgba(104, 216, 255, 0.2); background: rgba(104, 216, 255, 0.08); transform: translateX(4px); }
+    .sidebar-card { padding: 16px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); margin-top: 16px; }
+    .sidebar-card h3 { margin: 0 0 8px; font-size: 15px; }
+    .sidebar-card p, .sidebar-card li { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .content { padding: 20px; }
+    .section {
+      margin-bottom: 18px; padding: 20px; border-radius: 26px; background: var(--panel);
+      border: 1px solid var(--line); backdrop-filter: blur(16px); box-shadow: var(--glow); overflow: hidden;
+    }
+    .section-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+    .section-header h2 { margin: 0; font-family: var(--serif); font-size: 27px; line-height: 1.08; }
+    .section-header p { margin: 8px 0 0; color: var(--muted); max-width: 780px; line-height: 1.6; }
+    .hero {
+      position: relative; overflow: hidden; padding: 22px;
+      background: radial-gradient(circle at 78% 8%, rgba(75, 227, 166, 0.22), transparent 25%), linear-gradient(135deg, rgba(9, 28, 44, 0.95), rgba(8, 17, 31, 0.92));
+    }
+    .hero-grid, .grid-2, .grid-3, .grid-4 { display: grid; gap: 14px; }
+    .hero-grid { grid-template-columns: 1.4fr 1fr; align-items: stretch; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .panel {
+      min-width: 0;
+      padding: 16px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(143, 169, 193, 0.12);
+      overflow: hidden;
+    }
+    .kpi { position: relative; overflow: hidden; min-height: 110px; }
+    .kpi::after {
+      content: ""; position: absolute; inset: auto -30px -45px auto; width: 140px; height: 140px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(104, 216, 255, 0.18), transparent 65%);
+    }
+    .kpi-label { color: var(--muted); text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; }
+    .kpi-value { font-size: 34px; font-weight: 700; margin: 6px 0 2px; }
+    .kpi-foot { color: var(--muted); font-size: 13px; }
+    .score-ring {
+      width: 220px; height: 220px; margin: 8px auto 14px; display: grid; place-items: center; border-radius: 50%;
+      background: radial-gradient(circle closest-side, rgba(7, 19, 31, 0.94) 68%, transparent 70%), conic-gradient(var(--accent) 0deg, var(--accent-2) 250deg, rgba(255, 255, 255, 0.08) 250deg 360deg);
+      box-shadow: inset 0 0 40px rgba(104, 216, 255, 0.12), 0 30px 70px rgba(0, 0, 0, 0.3);
+    }
+    .score-ring strong { display: block; font-size: 46px; }
+    .score-ring span { display: block; color: var(--muted); text-align: center; font-size: 13px; }
+    .input-grid { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; margin-top: 14px; }
+    .scan-controls {
+      grid-template-columns: minmax(160px, 1.15fr) minmax(170px, 1fr) minmax(170px, 1fr) minmax(180px, 1fr) minmax(210px, auto);
+      align-items: stretch;
+    }
+    .scan-controls .input,
+    .scan-controls .select,
+    .scan-controls .btn {
+      min-height: 66px;
+      font-size: 15px;
+    }
+    .scan-controls .btn {
+      min-width: 200px;
+    }
+    .input.invalid-date {
+      border-color: #bf3c30 !important;
+      box-shadow: 0 0 0 4px rgba(191, 60, 48, 0.12) !important;
+    }
+    input, select, textarea, button { font: inherit; }
+    .input, .select, .textarea {
+      width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(143, 169, 193, 0.16);
+      background: rgba(4, 13, 22, 0.86); color: var(--text); outline: none;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: rgba(104, 216, 255, 0.5); box-shadow: 0 0 0 4px rgba(104, 216, 255, 0.08); }
+    .btn, .chip { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; transition: 0.2s ease; }
+    .btn {
+      padding: 12px 16px; border-radius: 14px; background: linear-gradient(135deg, var(--accent), #37aef5);
+      color: #04111c; font-weight: 700; min-width: 150px;
+    }
+    .btn:hover, .chip:hover { transform: translateY(-1px); }
+    .btn.secondary { background: rgba(255, 255, 255, 0.06); color: var(--text); border: 1px solid rgba(143, 169, 193, 0.14); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+    .chip { padding: 9px 13px; border-radius: 999px; background: rgba(255, 255, 255, 0.04); color: var(--muted); border: 1px solid transparent; }
+    .chip.active { border-color: rgba(104, 216, 255, 0.28); color: var(--text); background: rgba(104, 216, 255, 0.1); }
+    .status-pill, .risk-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 999px;
+      font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .risk-elite, .status-confirmed { background: rgba(75, 227, 166, 0.12); color: var(--elite); }
+    .risk-standard { background: rgba(245, 191, 75, 0.12); color: var(--standard); }
+    .risk-legacy, .status-new { background: rgba(255, 149, 89, 0.12); color: var(--legacy); }
+    .risk-critical, .status-false_positive { background: rgba(255, 95, 109, 0.12); color: var(--critical); }
+    .muted { color: var(--muted); }
+    .table-wrap { overflow: auto; border-radius: 22px; border: 1px solid rgba(143, 169, 193, 0.1); }
+    table { width: 100%; border-collapse: collapse; min-width: 880px; background: rgba(2, 10, 18, 0.4); }
+    th, td { padding: 14px 16px; border-bottom: 1px solid rgba(143, 169, 193, 0.08); text-align: left; font-size: 13px; vertical-align: top; }
+    th { color: #c2d6e8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255, 255, 255, 0.03); position: sticky; top: 0; z-index: 1; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .bar-list { display: grid; gap: 12px; }
+    .bar-row { display: grid; grid-template-columns: 140px 1fr 50px; gap: 12px; align-items: center; }
+    .bar { height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+    .bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .timeline { display: grid; gap: 12px; }
+    .timeline-item { display: grid; grid-template-columns: minmax(74px, 118px) minmax(0, 1fr); gap: 12px; align-items: start; font-size: 13px; }
+    .timeline-item strong { color: var(--accent); }
+    .timeline-item > div,
+    .feed-item,
+    .feed-item strong,
+    .feed-item small,
+    .section-header p {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .feed { display: grid; gap: 10px; max-height: 360px; overflow: auto; padding-right: 6px; }
+    .feed-item { padding: 14px; border-radius: 18px; border: 1px solid rgba(143, 169, 193, 0.1); background: rgba(255, 255, 255, 0.03); }
+    .feed-item strong { display: block; margin-bottom: 6px; font-size: 14px; }
+    .feed-item small { color: var(--muted); display: block; margin-top: 8px; }
+    .network-map {
+      position: relative; min-height: 360px; border-radius: 24px; border: 1px solid rgba(143, 169, 193, 0.1);
+      background: radial-gradient(circle at 20% 20%, rgba(104, 216, 255, 0.08), transparent 22%), linear-gradient(180deg, rgba(4, 13, 22, 0.8), rgba(7, 18, 29, 0.86));
+      overflow: hidden;
+    }
+    .network-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .node {
+      position: absolute; transform: translate(-50%, -50%); padding: 9px 12px; border-radius: 999px; font-size: 12px;
+      white-space: nowrap; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(5, 17, 28, 0.9); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+    .node.core { color: var(--accent-2); }
+    .node.shadow { color: var(--critical); }
+    .node.standard { color: var(--standard); }
+    .node.elite { color: var(--elite); }
+    .node.legacy { color: var(--legacy); }
+    .mini-stat { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed rgba(143, 169, 193, 0.12); font-size: 13px; }
+    .mini-stat:last-child { border-bottom: 0; }
+    .donut-wrap { display: grid; place-items: center; min-height: 280px; }
+    .donut { width: 210px; height: 210px; border-radius: 50%; display: grid; place-items: center; position: relative; }
+    .donut::before { content: ""; width: 114px; height: 114px; border-radius: 50%; background: rgba(5, 17, 28, 0.96); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
+    .donut span { position: absolute; text-align: center; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 16px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .swatch { width: 12px; height: 12px; border-radius: 50%; }
+    .risk-matrix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .risk-cell { padding: 18px; border-radius: 22px; min-height: 150px; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.03); }
+    .risk-cell h4 { margin: 0 0 8px; font-size: 16px; }
+    .metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .metric-box { padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(143, 169, 193, 0.08); }
+    .metric-box strong { display: block; font-size: 22px; margin-top: 6px; }
+    .metric-box.full { grid-column: 1 / -1; }
+    .module-guide-grid .panel { min-height: 180px; }
+    .module-guide-grid h3 { margin: 0 0 8px; font-size: 19px; }
+    .module-guide-grid p { margin: 0 0 8px; line-height: 1.55; }
+    .code-card {
+      background: rgba(4, 13, 22, 0.94); border: 1px solid rgba(143, 169, 193, 0.12); border-radius: 24px;
+      padding: 18px; font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow: auto; max-height: 420px;
+    }
+    .report-output { min-height: 180px; white-space: pre-wrap; font-family: var(--mono); line-height: 1.55; }
+    .checkbox-list { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; }
+    .checkbox-list label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .progress { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; margin-top: 12px; }
+    .progress span { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.5s ease; }
+    .footer-note { color: var(--muted); text-align: center; font-size: 12px; padding: 6px 0 24px; }
+
+    .topbar { display: none; }
+    .sidebar-toggle {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: inherit;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+    .sidebar-toggle:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .alert-strip {
+      margin-top: 16px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      border: 2px solid #8f49bd;
+      background: #eadcf2;
+      color: #673f81;
+      font-size: 15px;
+      line-height: 1.5;
+      font-weight: 600;
+    }
+    .connection-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .backend-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 7px 12px;
+      border: 1px solid #d6b872;
+      background: #fcf1d2;
+      color: #7b3b30;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .backend-badge .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #d16841;
+      box-shadow: 0 0 0 0 rgba(209, 104, 65, 0.4);
+      animation: pulseDot 1.8s infinite;
+    }
+    .backend-badge.ok .dot {
+      background: #2f9f5a;
+      box-shadow: 0 0 0 0 rgba(47, 159, 90, 0.4);
+    }
+    .backend-badge.ok {
+      border-color: #79c294;
+      background: #effbf3;
+      color: #1c6e3e;
+    }
+    @keyframes pulseDot {
+      0% { box-shadow: 0 0 0 0 rgba(209, 104, 65, 0.35); }
+      70% { box-shadow: 0 0 0 9px rgba(209, 104, 65, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(209, 104, 65, 0); }
+    }
+    .status-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .helper-card {
+      margin-top: 12px;
+      border-radius: 14px;
+      border: 1px solid #dfc27f;
+      background: #fff6df;
+      padding: 12px;
+    }
+    .helper-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .helper-row .input {
+      min-width: 220px;
+      flex: 1 1 220px;
+    }
+    .helper-row .btn {
+      white-space: nowrap;
+    }
+    .helper-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #7b3f32;
+      margin-bottom: 8px;
+    }
+    .helper-command {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #5f2a22;
+      background: #fff;
+      border: 1px dashed #d3b06d;
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      overflow-wrap: anywhere;
+    }
+    .helper-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .helper-msg {
+      font-size: 12px;
+      color: #7a4d3e;
+    }
+    .btn.tiny {
+      min-width: 0;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+
+    body.theme-classic {
+      color: #51211c;
+      background:
+        radial-gradient(circle at 8% 10%, rgba(190, 113, 51, 0.13), transparent 23%),
+        radial-gradient(circle at 92% 4%, rgba(120, 28, 17, 0.08), transparent 24%),
+        linear-gradient(180deg, #f8efd4 0%, #edd79a 58%, #e9cf8b 100%);
+      letter-spacing: 0.01em;
+    }
+    body.theme-classic::before {
+      display: none;
+    }
+    body.theme-classic .topbar {
+      display: flex;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      height: 82px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      background: linear-gradient(180deg, #f9edd0, #f0ddad);
+      border-bottom: 1px solid #d8bb73;
+      box-shadow: 0 8px 24px rgba(88, 43, 20, 0.08);
+    }
+    body.theme-classic .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    body.theme-classic .seal {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #592f17;
+      background: radial-gradient(circle at top, #ffd84e, #d49a00);
+      box-shadow: 0 5px 12px rgba(117, 62, 20, 0.28);
+    }
+    body.theme-classic .topbrand h1 {
+      margin: 0;
+      font-size: 26px;
+      font-family: var(--serif);
+      letter-spacing: 0.01em;
+      color: #6a1b16;
+      line-height: 1;
+    }
+    body.theme-classic .topbrand h1 span {
+      color: #d59e1b;
+    }
+    body.theme-classic .topbrand p {
+      margin: 6px 0 0;
+      font-size: 11px;
+      color: #a13b26;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    body.theme-classic .topbar-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: #6a1b16;
+    }
+    body.theme-classic .topbar-right span {
+      font-size: 14px;
+    }
+    body.theme-classic .sidebar-toggle {
+      border-color: #d6b56a;
+      background: #fff2cf;
+      color: #6a1b16;
+      box-shadow: 0 3px 10px rgba(117, 75, 20, 0.08);
+    }
+    body.theme-classic .sidebar-toggle:hover {
+      background: #ffe8b0;
+    }
+    body.theme-classic .jury-toggle {
+      border-color: #c89f51;
+      background: linear-gradient(180deg, #fbe8bc, #f5d58f);
+      color: #5d1c13;
+      font-weight: 800;
+    }
+    body.theme-classic .jury-toggle.active {
+      background: linear-gradient(135deg, #8d1b15, #690b0a);
+      color: #fff6df;
+      border-color: #7a100f;
+      box-shadow: 0 8px 16px rgba(120, 16, 12, 0.24);
+    }
+
+    body.theme-classic .app-shell {
+      min-height: calc(100vh - 82px);
+      transition: grid-template-columns 0.22s ease;
+    }
+    body.theme-classic .sidebar {
+      top: 82px;
+      height: calc(100vh - 82px);
+      padding: 0;
+      border-right: 0;
+      background: linear-gradient(180deg, #8e0808, #670606 58%, #530505);
+      backdrop-filter: none;
+      transition: width 0.22s ease;
+      overflow-x: hidden;
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.07);
+    }
+    body.theme-classic .brand,
+    body.theme-classic .sidebar-card {
+      display: none;
+    }
+    body.theme-classic .nav-list {
+      margin: 0;
+      gap: 0;
+    }
+    body.theme-classic .nav-item {
+      border-radius: 0;
+      border-left: 4px solid transparent;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 15px 18px;
+      font-size: 15px;
+      line-height: 1.2;
+      color: #f9e8ce;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    body.theme-classic .nav-item:hover,
+    body.theme-classic .nav-item.active {
+      transform: none;
+      background: linear-gradient(90deg, #a63a1f, #8d1a14);
+      border-left-color: #ffd664;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    body.theme-classic .content {
+      padding: 16px 16px 22px;
+      background: linear-gradient(180deg, #f2dfaf, #e9d08f);
+      font-size: 14px;
+      line-height: 1.5;
+      transition: padding 0.22s ease;
+    }
+    body.theme-classic .ops-grid {
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      align-items: stretch;
+    }
+    body.theme-classic .section {
+      border-radius: 22px;
+      background: rgba(248, 231, 182, 0.8);
+      border: 1px solid #e1bf67;
+      box-shadow: 0 14px 34px rgba(94, 51, 19, 0.09);
+      backdrop-filter: none;
+    }
+    body.theme-classic .section-header {
+      margin-bottom: 14px;
+    }
+    body.theme-classic .section-header h2,
+    body.theme-classic h3 {
+      color: #5f1614;
+      font-family: var(--serif);
+      letter-spacing: 0.01em;
+    }
+    body.theme-classic .section-header h2 {
+      font-size: clamp(30px, 2.1vw, 44px);
+      line-height: 1.06;
+    }
+    body.theme-classic h3 {
+      font-size: clamp(20px, 1.35vw, 25px);
+      line-height: 1.12;
+    }
+    body.theme-classic .section-header p,
+    body.theme-classic .muted,
+    body.theme-classic .kpi-foot,
+    body.theme-classic .legend-item,
+    body.theme-classic .feed-item small,
+    body.theme-classic .sidebar-card p {
+      color: #87544a;
+    }
+    body.theme-classic .section-header p {
+      font-size: 14px;
+      max-width: 70ch;
+      line-height: 1.54;
+    }
+    body.theme-classic .hero {
+      background: linear-gradient(180deg, #f5e7bf, #ecd6a2);
+    }
+    body.theme-classic .hero::after {
+      content: "";
+      position: absolute;
+      right: -40px;
+      top: -40px;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(188, 82, 36, 0.22), rgba(188, 82, 36, 0));
+      pointer-events: none;
+    }
+    body.theme-classic .eyebrow {
+      color: #8f2f2a;
+    }
+    body.theme-classic .panel {
+      background: linear-gradient(180deg, #fff7e7, #f8ecd0);
+      border: 1px solid #e5c274;
+      box-shadow: 0 10px 24px rgba(117, 75, 20, 0.08);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    body.theme-classic .panel:hover {
+      transform: translateY(-3px);
+      border-color: #d8b25e;
+      box-shadow: 0 16px 30px rgba(117, 75, 20, 0.13);
+    }
+    body.theme-classic .kpi {
+      background: linear-gradient(180deg, #f9f7f1, #f1ece0);
+      border: 1.5px solid #d8ad47;
+      border-radius: 16px;
+      min-height: 120px;
+    }
+    body.theme-classic .kpi::after {
+      display: none;
+    }
+    body.theme-classic .kpi-label {
+      color: #8e6f47;
+    }
+    body.theme-classic .kpi-value {
+      color: #611717;
+      font-family: var(--serif);
+      letter-spacing: 0.01em;
+    }
+    body.theme-classic .input,
+    body.theme-classic .select,
+    body.theme-classic .textarea {
+      background: #fff;
+      color: #4f1d19;
+      border: 1px solid #dbbb77;
+    }
+    body.theme-classic .scan-controls .input,
+    body.theme-classic .scan-controls .select {
+      min-height: 62px;
+      padding-left: 16px;
+      padding-right: 16px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    body.theme-classic .scan-controls .btn {
+      min-height: 62px;
+      font-size: 16px;
+      font-weight: 700;
+      box-shadow: 0 10px 22px rgba(127, 19, 15, 0.25);
+    }
+    body.theme-classic .input:focus,
+    body.theme-classic .select:focus,
+    body.theme-classic .textarea:focus {
+      border-color: #ad2a22;
+      box-shadow: 0 0 0 4px rgba(173, 42, 34, 0.12);
+    }
+    body.theme-classic .btn {
+      color: #fff4d6;
+      background: linear-gradient(135deg, #a91e19, #7b0f0f);
+      letter-spacing: 0.02em;
+      border: 1px solid rgba(95, 12, 10, 0.25);
+    }
+    body.theme-classic .btn:hover {
+      filter: brightness(1.05);
+      transform: translateY(-2px);
+    }
+    body.theme-classic .btn.secondary {
+      background: #f8edd0;
+      color: #6d1917;
+      border: 1px solid #ddb867;
+      box-shadow: 0 6px 12px rgba(117, 75, 20, 0.08);
+    }
+    body.theme-classic .helper-card {
+      background: #fdf2d7;
+      border: 1px solid #dcb970;
+    }
+    body.theme-classic .helper-command {
+      background: #fff8ea;
+      border: 1px dashed #d2ab62;
+      color: #5b231f;
+    }
+    body.theme-classic .chip {
+      background: linear-gradient(180deg, #fdf4df, #f8eccc);
+      color: #7e3a2d;
+      border: 1px solid #e2c88f;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    body.theme-classic .chip.active {
+      border-color: #c93e2c;
+      background: linear-gradient(180deg, #fdeee4, #fbdccd);
+      color: #7d1b17;
+      box-shadow: 0 4px 12px rgba(169, 30, 25, 0.14);
+    }
+    body.theme-classic .score-ring {
+      background: radial-gradient(circle closest-side, #f9f2de 66%, transparent 67%), conic-gradient(#33a056 0deg, #f4be3e 240deg, #ded3bd 240deg 360deg);
+      box-shadow: inset 0 0 24px rgba(101, 63, 15, 0.12), 0 14px 26px rgba(86, 47, 17, 0.1);
+    }
+    body.theme-classic .score-ring strong {
+      color: #611717;
+      font-family: var(--serif);
+      letter-spacing: 0.02em;
+    }
+    body.theme-classic .score-ring span {
+      color: #8a5f53;
+    }
+    body.theme-classic .metric-box {
+      background: linear-gradient(180deg, #fffaf0, #f8f0de);
+      border: 1px solid #e8c67a;
+    }
+    body.theme-classic .metric-box strong {
+      color: #6a1a16;
+    }
+    body.theme-classic .module-guide-grid h3 {
+      color: #5f1614;
+    }
+    body.theme-classic .progress {
+      background: #f2e3bf;
+    }
+    body.theme-classic .progress span {
+      background: linear-gradient(90deg, #9f1c17, #e0a328);
+    }
+    body.theme-classic table {
+      background: #fffdf8;
+      min-width: 820px;
+    }
+    body.theme-classic th {
+      color: #7b4335;
+      background: #f6e6ba;
+      border-bottom-color: #e7c57d;
+    }
+    body.theme-classic td {
+      color: #5a2d24;
+      border-bottom-color: #f1ddae;
+    }
+    body.theme-classic tr:hover td {
+      background: #fff4da;
+    }
+    body.theme-classic .bar {
+      background: #f1e4c7;
+    }
+    body.theme-classic .bar > span {
+      background: linear-gradient(90deg, #a63124, #e0a93d);
+    }
+    body.theme-classic .donut::before {
+      background: #fef7e5;
+      box-shadow: inset 0 0 0 1px #e7c880;
+    }
+    body.theme-classic .network-map {
+      background: linear-gradient(180deg, #fbf3dd, #f5e3b9);
+      border: 1px solid #e0bc6d;
+    }
+    body.theme-classic .node {
+      background: #fff6df;
+      border: 1px solid #e1bb70;
+      box-shadow: 0 5px 12px rgba(117, 75, 20, 0.12);
+    }
+    body.theme-classic .code-card {
+      background: #fff7e4;
+      color: #602826;
+      border: 1px solid #e4bf72;
+    }
+    body.theme-classic .footer-note {
+      color: #905145;
+      font-size: 14px;
+      font-weight: 600;
+      border-top: 1px solid #dcbf80;
+      padding-top: 14px;
+      letter-spacing: 0.02em;
+    }
+    body.theme-classic.sidebar-collapsed .app-shell {
+      grid-template-columns: 90px minmax(0, 1fr);
+    }
+    body.theme-classic.sidebar-collapsed .nav-item {
+      padding: 16px 8px;
+      text-align: center;
+      font-size: 0;
+      line-height: 1.2;
+    }
+    body.theme-classic.sidebar-collapsed .nav-item::before {
+      content: attr(data-short);
+      font-size: 12px;
+      font-weight: 700;
+      color: inherit;
+      letter-spacing: 0.02em;
+    }
+    body.theme-classic.sidebar-collapsed .nav-item:hover,
+    body.theme-classic.sidebar-collapsed .nav-item.active {
+      border-left-color: #ffd664;
+    }
+    body.theme-classic.jury-mode .content {
+      padding-top: 16px;
+    }
+    body.theme-classic.jury-mode .section {
+      border-radius: 24px;
+      box-shadow: 0 18px 36px rgba(97, 52, 20, 0.14);
+    }
+    body.theme-classic.jury-mode .section-header h2 {
+      font-size: clamp(42px, 3vw, 62px);
+    }
+    body.theme-classic.jury-mode .section-header p {
+      font-size: 16px;
+    }
+    body.theme-classic.jury-mode .kpi-value,
+    body.theme-classic.jury-mode .metric-box strong {
+      font-size: clamp(36px, 2.6vw, 56px);
+      line-height: 1.05;
+    }
+    body.theme-classic.jury-mode .scan-controls .btn {
+      font-size: 24px;
+      min-height: 84px;
+    }
+    body.theme-classic.jury-mode .helper-card,
+    body.theme-classic.jury-mode #moduleGuide {
+      display: none;
+    }
+    body.theme-classic.jury-mode .footer-note {
+      font-size: 13px;
+      opacity: 0.9;
+    }
+
+    @media (max-width: 1500px) {
+      .scan-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .scan-controls .btn {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 1180px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .hero-grid, .grid-4, .grid-3, .grid-2, .input-grid, .risk-matrix { grid-template-columns: 1fr; }
+      .scan-controls .btn { min-width: 0; }
+      .score-ring { width: 190px; height: 190px; }
+      body.theme-classic .topbar {
+        height: auto;
+        padding: 12px;
+        gap: 10px;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      body.theme-classic .topbar-right,
+      body.theme-classic .topbrand h1,
+      body.theme-classic .nav-item {
+        font-size: 16px;
+      }
+      body.theme-classic .sidebar {
+        top: 0;
+        height: auto;
+      }
+      body.theme-classic .app-shell {
+        min-height: auto;
+      }
+      body.theme-classic.sidebar-collapsed .app-shell {
+        grid-template-columns: 1fr;
+      }
+      body.theme-classic.sidebar-collapsed .nav-item {
+        font-size: 16px;
+        padding: 18px 24px;
+        text-align: left;
+      }
+      body.theme-classic.sidebar-collapsed .nav-item::before {
+        content: "";
+      }
+    }
+  </style>
+</head>
+<body class="theme-classic">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="seal">PQC<br>Ready</div>
+      <div class="topbrand">
+        <h1>Cipher<span>Sense</span></h1>
+        <p>Quantum Cryptographic Intelligence Platform</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="sidebar-toggle jury-toggle" id="juryModeToggle" aria-pressed="false" aria-label="Toggle jury presentation mode">Jury Mode: Off</button>
+      <button class="sidebar-toggle" id="sidebarToggle" aria-expanded="true" aria-label="Collapse dashboard menu">Collapse Menu</button>
+      <span>Welcome User: hackathon_user..!</span>
+    </div>
+  </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="eyebrow"><span class="pulse"></span> PNB Hackathon Final Build</div>
+        <h1>CipherSense</h1>
+        <p>Autonomous quantum-readiness and cryptographic intelligence platform for banking infrastructure. Built to match the prototype expectations and push beyond them.</p>
+      </div>
+      <nav class="nav-list" id="sideNav">
+        <a class="nav-item active" href="#overview" data-short="Home">Home</a>
+        <a class="nav-item" href="#inventory" data-short="Inv">Asset Inventory</a>
+        <a class="nav-item" href="#discovery" data-short="Disc">Asset Discovery</a>
+        <a class="nav-item" href="#cbom" data-short="CBOM">CBOM</a>
+        <a class="nav-item" href="#pqc" data-short="PQC">Posture of PQC</a>
+        <a class="nav-item" href="#rating" data-short="Rate">Cyber Rating</a>
+        <a class="nav-item" href="#reporting" data-short="Repo">Reporting</a>
+        <a class="nav-item" href="#adviser" data-short="Migrate">Migration Adviser</a>
+      </nav>
+      <div class="sidebar-card">
+        <h3>Winning Edge</h3>
+        <p>Shadow asset detection, HNDL harvest-window analytics, and server-specific remediation built from the detected stack.</p>
+      </div>
+      <div class="sidebar-card">
+        <h3>Prototype Coverage</h3>
+        <div class="mini-stat"><span>Discovery tabs</span><strong>4</strong></div>
+        <div class="mini-stat"><span>Required modules</span><strong>6</strong></div>
+        <div class="mini-stat"><span>Report modes</span><strong>3</strong></div>
+        <div class="mini-stat"><span>CBOM exports</span><strong>JSON + XML</strong></div>
+      </div>
+    </aside>
+    <main class="content">
+      <section class="section hero" id="overview">
+        <div class="hero-grid">
+          <div>
+            <div class="eyebrow">Quantum-Safe Scanner</div>
+            <div class="section-header">
+              <div>
+                <h2>Dashboard Overview</h2>
+                <p>Live enterprise posture for domains, SSL, IPs, software, shadow assets, PQC readiness, and cyber rating. Use Live Scan to refresh everything from real backend intelligence.</p>
+              </div>
+            </div>
+            <div class="input-grid scan-controls">
+              <input class="input" id="targetInput" value="pnb.bank.in" placeholder="Search domain, URL, contact, IoC or other" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <input class="input" id="startDate" type="date" value="2026-03-01" min="2000-01-01" max="2100-12-31" autocomplete="off">
+              <input class="input" id="endDate" type="date" value="2026-03-30" min="2000-01-01" max="2100-12-31" autocomplete="off">
+              <select class="select" id="validationMode">
+                <option value="fast" selected>Fast Scan</option>
+                <option value="balanced">Balanced AI Validation</option>
+                <option value="strict">Strict AI Validation</option>
+              </select>
+              <button class="btn" id="scanButton">Run Live Scan</button>
+            </div>
+            <div class="chip-row" id="quickTargets">
+              <button class="chip active" data-target="pnb.bank.in">Banking</button>
+              <button class="chip" data-target="api.pnbpayments.in">Payments API</button>
+              <button class="chip" data-target="swift-gateway.pnb.bank.in">SWIFT Gateway</button>
+              <button class="chip" data-target="corp-auth.pnbsecure.in">Auth Cluster</button>
+            </div>
+            <div class="progress"><span id="scanProgress"></span></div>
+            <p class="muted" id="scanStatus">Ready for scan. Distributed scheduling, CT-log intelligence, shadow asset cross-checking, and cyber-rating logic are active in this demo build.</p>
+            <div class="connection-row">
+              <div class="backend-badge" id="backendBadge"><span class="dot"></span>Backend status: Checking...</div>
+              <div class="status-actions">
+                <button class="btn secondary tiny" id="checkBackendButton">Check Backend</button>
+              </div>
+            </div>
+            <div class="helper-card">
+              <div class="helper-title">Backend Helper</div>
+              <div class="helper-row">
+                <input class="input" id="backendUrlInput" placeholder="Backend URL (e.g. http://127.0.0.1:8000)" autocomplete="off" spellcheck="false">
+                <button class="btn secondary tiny" id="saveBackendUrl">Save Backend URL</button>
+              </div>
+              <div class="helper-msg" id="backendUrlMsg">Backend URL not set yet.</div>
+              <div class="helper-command" id="backendCmdText">npm run backend</div>
+              <div class="helper-actions">
+                <button class="btn secondary tiny" id="copyBackendCmd">Copy Backend Cmd</button>
+                <button class="btn secondary tiny" id="copyFrontendCmd">Copy Frontend Cmd</button>
+                <span class="helper-msg" id="helperMsg">Use these in PowerShell from this project folder. No venv activation required.</span>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="score-ring" id="scoreRing"><div><strong id="enterpriseScore">0</strong><span>Enterprise Cyber Rating</span></div></div>
+            <div class="grid-2">
+              <div class="metric-box"><div class="muted">Tier</div><strong id="enterpriseTier">-</strong></div>
+              <div class="metric-box"><div class="muted">Shadow Assets</div><strong id="shadowCount">0</strong></div>
+              <div class="metric-box"><div class="muted">Harvest Risk</div><strong id="harvestAverage">0y</strong></div>
+              <div class="metric-box"><div class="muted">PQC Ready</div><strong id="pqcReadyShare">0%</strong></div>
+              <div class="metric-box full">
+                <div class="muted">AI Data Confidence</div>
+                <strong id="dataConfidence">0%</strong>
+                <div class="muted" id="dataConfidenceLevel">Validation pending</div>
+                <div class="muted" id="confidenceNote" style="font-size: 12px; margin-top: 6px;">Run a live scan to build confidence evidence.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="grid-4" style="margin-top: 18px;" id="heroStats"></div>
+        <div class="alert-strip" id="shadowAlertStrip">Shadow asset alert feed will appear here after scan.</div>
+      </section>
+
+      <section class="section">
+        <div class="grid-3 ops-grid">
+          <div class="panel"><div class="section-header"><div><div class="eyebrow">Mission Control</div><h2 style="font-size: 24px;">Operational Feed</h2></div></div><div class="feed" id="activityFeed"></div></div>
+          <div class="panel"><div class="section-header"><div><div class="eyebrow">Innovation Layer</div><h2 style="font-size: 24px;">Quantum Clock</h2><p>Years remaining until the observed cryptography becomes unsafe against projected quantum capability.</p></div></div><div class="timeline" id="quantumTimeline"></div></div>
+          <div class="panel"><div class="section-header"><div><div class="eyebrow">SecOps Queue</div><h2 style="font-size: 24px;">Migration Priorities</h2><p>Prioritized by risk tier score multiplied by harvest-window years, divided by migration complexity.</p></div></div><div id="priorityQueue"></div></div>
+        </div>
+      </section>
+
+      <section class="section" id="moduleGuide">
+        <div class="section-header">
+          <div><div class="eyebrow">Demo Intelligence Layer</div><h2>How Each Tab Works and Its Benefits</h2><p>This explains every module in judge-friendly language: method, outcome, and why it matters for real-world banking security teams.</p></div>
+        </div>
+        <div class="grid-4 module-guide-grid" id="moduleGuideGrid"></div>
+      </section>
+
+      <section class="section" id="discovery">
+        <div class="section-header">
+          <div><div class="eyebrow">Module 2</div><h2>Asset Discovery</h2><p>Matches the prototype with four tabs, workflow filters, search, and an interactive relationship graph. Shadow assets are cross-referenced against the internal inventory and elevated immediately.</p></div>
+          <div class="risk-pill risk-critical">Shadow Detection Active</div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="chip-row" id="discoveryTabs">
+              <button class="chip active" data-discovery-tab="domains">Domains</button>
+              <button class="chip" data-discovery-tab="ssl">SSL</button>
+              <button class="chip" data-discovery-tab="ip">IP/Subnets</button>
+              <button class="chip" data-discovery-tab="software">Software</button>
+            </div>
+            <div class="chip-row" id="workflowFilters">
+              <button class="chip active" data-workflow="all">All</button>
+              <button class="chip" data-workflow="new">New</button>
+              <button class="chip" data-workflow="confirmed">Confirmed</button>
+              <button class="chip" data-workflow="false_positive">False Positive</button>
+            </div>
+            <div class="input-grid" style="grid-template-columns: 1fr auto; margin-top: 14px;">
+              <input class="input" id="discoverySearch" placeholder="Search discovered indicators">
+              <button class="btn secondary" id="exportDiscovery">Export CSV</button>
+            </div>
+            <div class="table-wrap" style="margin-top: 16px;"><table id="discoveryTable"></table></div>
+          </div>
+          <div class="panel">
+            <div class="section-header"><div><div class="eyebrow">Topology</div><h2 style="font-size: 24px;">Force-Directed Asset Graph</h2><p>Discovered surface, trust chain, and shadow asset drift around the bank's public perimeter.</p></div></div>
+            <div class="network-map" id="networkMap"><svg id="networkSvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="inventory">
+        <div class="section-header"><div><div class="eyebrow">Module 1</div><h2>Asset Inventory</h2><p>Centralized crypto inventory with risk level, certificate health, nameserver context, geo exposure, live activity, and quantum clock per asset.</p></div></div>
+        <div class="grid-4" id="inventorySummary"></div>
+        <div class="grid-3" style="margin-top: 18px;">
+          <div class="panel"><h3>Asset Type Distribution</h3><div class="bar-list" id="assetTypeBars"></div></div>
+          <div class="panel"><h3>Risk Distribution</h3><div class="bar-list" id="riskBars"></div></div>
+          <div class="panel"><h3>Certificate Expiry Timeline</h3><div class="timeline" id="expiryTimeline"></div></div>
+        </div>
+        <div class="grid-2" style="margin-top: 18px;">
+          <div class="panel"><h3>Inventory Registry</h3><div class="table-wrap"><table id="inventoryTable"></table></div></div>
+          <div class="panel"><h3>Nameserver &amp; Crypto Overview</h3><div class="table-wrap"><table id="nameserverTable"></table></div><div class="timeline" style="margin-top: 16px;" id="geoTable"></div></div>
+        </div>
+      </section>
+
+      <section class="section" id="cbom">
+        <div class="section-header">
+          <div><div class="eyebrow">Module 3</div><h2>Cryptographic Bill of Materials</h2><p>CycloneDX-style cryptographic inventory with weak cipher highlighting, protocol coverage, key length analysis, and RBI auto-mapping embedded in every entry.</p></div>
+          <div class="chip-row"><button class="btn secondary" id="exportCbomJson">Export CBOM JSON</button><button class="btn secondary" id="exportCbomXml">Export CBOM XML</button></div>
+        </div>
+        <div class="grid-4" id="cbomSummary"></div>
+        <div class="grid-3" style="margin-top: 18px;">
+          <div class="panel"><h3>Key Length Distribution</h3><div class="bar-list" id="keyLengthBars"></div></div>
+          <div class="panel"><h3>Top Certificate Authorities</h3><div class="bar-list" id="caBars"></div></div>
+          <div class="panel"><h3>Encryption Protocols</h3><div class="donut-wrap"><div class="donut" id="protocolDonut"><span id="protocolCenter">TLS</span></div></div><div class="legend" id="protocolLegend"></div></div>
+        </div>
+        <div class="grid-2" style="margin-top: 18px;">
+          <div class="panel"><h3>Cipher Usage</h3><div class="table-wrap"><table id="cipherTable"></table></div></div>
+          <div class="panel"><h3>Per-Application Crypto Detail</h3><div class="table-wrap"><table id="cbomAssetTable"></table></div></div>
+        </div>
+      </section>
+
+      <section class="section" id="pqc">
+        <div class="section-header"><div><div class="eyebrow">Module 4</div><h2>Posture of PQC</h2><p>Exact tier logic from the SRS is applied here. Elite assets align with modern TLS posture, while Legacy and Critical assets show concrete remediation paths.</p></div></div>
+        <div class="grid-4" id="pqcHeader"></div>
+        <div class="grid-3" style="margin-top: 18px;">
+          <div class="panel"><h3>Assets by Classification Grade</h3><div class="bar-list" id="classificationBars"></div></div>
+          <div class="panel"><h3>Application Status</h3><div class="donut-wrap"><div class="donut" id="pqcDonut"><span id="pqcCenter"></span></div></div><div class="legend" id="pqcLegend"></div></div>
+          <div class="panel"><h3>App Details</h3><select class="select" id="assetPicker"></select><div class="timeline" style="margin-top: 16px;" id="assetDetailPanel"></div></div>
+        </div>
+        <div class="grid-2" style="margin-top: 18px;">
+          <div class="panel"><h3>Risk Overview</h3><div class="risk-matrix" id="riskMatrix"></div></div>
+          <div class="panel"><h3>Improvement Recommendations</h3><div class="timeline" id="recommendations"></div></div>
+        </div>
+        <div class="panel" style="margin-top: 18px;"><h3>PQC Support by Asset</h3><div class="table-wrap"><table id="pqcTable"></table></div></div>
+      </section>
+
+      <section class="section" id="rating">
+        <div class="section-header"><div><div class="eyebrow">Module 5</div><h2>Cyber Rating</h2><p>Enterprise score is calculated from TLS security, cipher strength, certificate health, and PQC readiness, then adjusted for shadow assets and harvest-window penalties.</p></div></div>
+        <div class="grid-3">
+          <div class="panel"><div class="score-ring" id="ratingRing"><div><strong id="ratingScore">0</strong><span id="ratingTier">Tier Pending</span></div></div></div>
+          <div class="panel"><h3>Score Breakdown</h3><div class="bar-list" id="scoreBreakdown"></div></div>
+          <div class="panel">
+            <h3>Tier Reference</h3>
+            <div class="timeline">
+              <div class="timeline-item"><strong>Legacy</strong><div>&lt; 400. Weak posture with urgent remediation need.</div></div>
+              <div class="timeline-item"><strong>Standard</strong><div>400 to 700. Acceptable but not quantum-ready.</div></div>
+              <div class="timeline-item"><strong>Elite-PQC</strong><div>&gt; 700. Strong modern baseline with migration momentum.</div></div>
+              <div class="timeline-item"><strong>Max</strong><div>1000 after normalization and deductions.</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 18px;"><h3>Per-URL PQC Score</h3><div class="table-wrap"><table id="urlScoreTable"></table></div></div>
+      </section>
+
+      <section class="section" id="reporting">
+        <div class="section-header"><div><div class="eyebrow">Module 6</div><h2>Reporting</h2><p>Executive, scheduled, and on-demand reporting with RBI circular auto-mapping and multi-channel delivery. PDF generation is supported through printable executive brief export.</p></div></div>
+        <div class="grid-3">
+          <div class="panel">
+            <h3>Executive Reporting</h3>
+            <p class="muted">Board-ready summary in plain language with cyber rating, top 5 risks, and compliance posture.</p>
+            <button class="btn" id="generateExecutive">Generate Executive Brief</button>
+            <button class="btn secondary" style="margin-top: 10px;" id="printExecutive">Print / Save as PDF</button>
+          </div>
+          <div class="panel">
+            <h3>Scheduled Reporting</h3>
+            <select class="select" id="scheduledType">
+              <option>Executive Reporting</option><option>Assets Discovery</option><option>Assets Inventory</option><option>CBOM</option><option>Posture of PQC</option><option>Cyber Rating</option>
+            </select>
+            <div class="grid-2" style="margin-top: 12px;">
+              <select class="select" id="scheduledFrequency"><option>Weekly</option><option>Monthly</option></select>
+              <input class="input" type="datetime-local" id="scheduledDatetime" value="2026-03-31T09:30">
+            </div>
+            <div class="checkbox-list">
+              <label><input class="scheduled-section" type="checkbox" checked value="Discovery"> Discovery</label>
+              <label><input class="scheduled-section" type="checkbox" checked value="Inventory"> Inventory</label>
+              <label><input class="scheduled-section" type="checkbox" checked value="CBOM"> CBOM</label>
+              <label><input class="scheduled-section" type="checkbox" checked value="PQC"> PQC Posture</label>
+              <label><input class="scheduled-section" type="checkbox" checked value="Cyber Rating"> Cyber Rating</label>
+            </div>
+            <div class="grid-2" style="margin-top: 12px;">
+              <select class="select" id="scheduledDelivery"><option>Email</option><option>Save to Location</option><option>Download Link</option></select>
+              <button class="btn" id="scheduleReport">Schedule</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>On-Demand Reporting</h3>
+            <select class="select" id="ondemandType">
+              <option>Executive Reporting</option><option>Assets Discovery</option><option>Assets Inventory</option><option>CBOM</option><option>Posture of PQC</option><option>Cyber Rating Tiers 1 to 4</option>
+            </select>
+            <div class="grid-2" style="margin-top: 12px;">
+              <select class="select" id="ondemandDelivery"><option>Email</option><option>Save to /Reports/OnDemand/</option><option>Slack Notification</option></select>
+              <select class="select" id="ondemandFormat"><option>PDF</option><option>CSV</option></select>
+            </div>
+            <div class="checkbox-list">
+              <label><input type="checkbox" checked id="includeCharts"> Include Charts</label>
+              <label><input type="checkbox" id="passwordProtect"> Password Protect</label>
+            </div>
+            <button class="btn" style="margin-top: 12px;" id="generateOnDemand">Generate Report</button>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top: 18px;">
+          <div class="panel"><h3>Scheduled Queue</h3><div class="table-wrap"><table id="scheduledTable"></table></div></div>
+          <div class="panel"><h3>Report Output</h3><div class="report-output" id="reportOutput">No report generated yet.</div></div>
+        </div>
+      </section>
+
+      <section class="section" id="adviser">
+        <div class="section-header"><div><div class="eyebrow">Innovation Module</div><h2>PQC Migration Adviser</h2><p>Server-specific remediation configuration with approval gate, rollback guidance, and NIST references. Tailored to the detected server type from the asset inventory.</p></div></div>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Select Vulnerable Asset</h3>
+            <select class="select" id="remediationPicker"></select>
+            <div class="timeline" style="margin-top: 16px;" id="remediationMeta"></div>
+            <div class="chip-row" style="margin-top: 16px;">
+              <button class="btn" id="generateConfig">Generate Remediation</button>
+              <button class="btn secondary" id="approveConfig">Request SecOps Approval</button>
+            </div>
+          </div>
+          <div class="panel"><h3>Generated Configuration</h3><div class="code-card" id="configOutput">Select a vulnerable asset and generate a TLS 1.3 + PQC-hybrid migration plan.</div></div>
+        </div>
+      </section>
+
+      <div class="footer-note">CipherSense final hackathon build. Self-contained for offline demo delivery.</div>
+    </main>
+  </div>
+  <script>
+    const scenarioLibrary = {
+      "pnb.bank.in": {
+        scannedAt: "30 Mar 2026 20:30 IST",
+        assets: [
+          { assetName: "internet-banking.pnb.bank.in", url: "https://internet-banking.pnb.bank.in", ipv4: "103.109.225.128", ipv6: "2405:201:4002::128", type: "Public Web App", owner: "Retail Banking", serverType: "nginx", registrar: "National Internet Exchange of India", registrationDate: "17 Feb 2005", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.3", cipherSuite: "TLS_AES_256_GCM_SHA384", keyLength: 4096, ca: "DigiCert", certStatus: "Valid", expiryDate: "2027-01-22", firstSeenDate: "2018-04-15", hsts: true, forwardSecrecy: true, shadowAsset: false, shadowStatus: "confirmed", trafficClass: "High", knownVulns: 0, softwareProduct: "nginx", softwareVersion: "1.25.3", productType: "Web Server", port: "443", subnet: "103.109.225.0/24", asn: "AS9583", netname: "PNB-CORP", location: "New Delhi, India", company: "Punjab National Bank", nameserver: "ns1.pnb.bank.in", internalKnown: true },
+          { assetName: "api.pnbpayments.in", url: "https://api.pnbpayments.in", ipv4: "40.101.72.212", ipv6: "2405:201:4002::212", type: "API", owner: "Digital Payments", serverType: "openresty", registrar: "National Internet Exchange of India", registrationDate: "22 Mar 2021", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.2", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384", keyLength: 3072, ca: "Let's Encrypt", certStatus: "Valid", expiryDate: "2026-11-05", firstSeenDate: "2021-03-22", hsts: true, forwardSecrecy: true, shadowAsset: false, shadowStatus: "confirmed", trafficClass: "Critical", knownVulns: 1, softwareProduct: "OpenResty", softwareVersion: "1.27.1.1", productType: "API Gateway", port: "443", subnet: "40.101.72.0/24", asn: "AS9583", netname: "PNB-PAY", location: "Mumbai, India", company: "Punjab National Bank", nameserver: "ns2.pnb.bank.in", internalKnown: true },
+          { assetName: "swift-gateway.pnb.bank.in", url: "https://swift-gateway.pnb.bank.in", ipv4: "181.65.122.92", ipv6: "2405:201:4002::92", type: "VPN Gateway", owner: "Treasury Ops", serverType: "apache", registrar: "National Internet Exchange of India", registrationDate: "18 Sep 2019", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.1", cipherSuite: "TLS_RSA_WITH_AES_128_CBC_SHA", keyLength: 2048, ca: "Entrust", certStatus: "Expiring Soon", expiryDate: "2026-04-12", firstSeenDate: "2019-10-01", hsts: false, forwardSecrecy: false, shadowAsset: false, shadowStatus: "confirmed", trafficClass: "Critical", knownVulns: 2, softwareProduct: "Apache", softwareVersion: "2.4.57", productType: "VPN Gateway", port: "443", subnet: "181.65.122.0/24", asn: "AS9583", netname: "PNB-SWIFT", location: "Chennai, India", company: "Punjab National Bank", nameserver: "ns3.pnb.bank.in", internalKnown: true },
+          { assetName: "corp-auth.pnbsecure.in", url: "https://corp-auth.pnbsecure.in", ipv4: "103.25.151.22", ipv6: "2405:201:4002::22", type: "Identity", owner: "IAM", serverType: "iis", registrar: "National Internet Exchange of India", registrationDate: "14 Jun 2020", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.2", cipherSuite: "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256", keyLength: 3072, ca: "DigiCert", certStatus: "Valid", expiryDate: "2026-09-18", firstSeenDate: "2020-06-14", hsts: true, forwardSecrecy: true, shadowAsset: false, shadowStatus: "confirmed", trafficClass: "High", knownVulns: 0, softwareProduct: "Microsoft IIS", softwareVersion: "10.0", productType: "Identity Provider", port: "443", subnet: "103.25.151.0/24", asn: "AS9583", netname: "PNB-ID", location: "Bengaluru, India", company: "Punjab National Bank", nameserver: "ns1.pnbsecure.in", internalKnown: true },
+          { assetName: "legacy-admin.pnb.bank.in", url: "https://legacy-admin.pnb.bank.in", ipv4: "20.153.63.72", ipv6: "2405:201:4002::72", type: "Admin Portal", owner: "Infra Ops", serverType: "apache", registrar: "National Internet Exchange of India", registrationDate: "08 Aug 2016", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.0", cipherSuite: "TLS_RSA_WITH_3DES_EDE_CBC_SHA", keyLength: 1024, ca: "COMODO", certStatus: "Valid", expiryDate: "2026-07-04", firstSeenDate: "2016-08-08", hsts: false, forwardSecrecy: false, shadowAsset: false, shadowStatus: "new", trafficClass: "High", knownVulns: 3, softwareProduct: "Apache", softwareVersion: "2.2.34", productType: "Admin Portal", port: "8443", subnet: "20.153.63.0/24", asn: "AS9583", netname: "PNB-LEGACY", location: "Leh, India", company: "Punjab National Bank", nameserver: "ns4.pnb.bank.in", internalKnown: true },
+          { assetName: "upload.pnbuniv.net.in", url: "https://upload.pnbuniv.net.in", ipv4: "52.21.84.16", ipv6: "2405:201:4002::16", type: "File Transfer", owner: "Training", serverType: "nginx", registrar: "National Internet Exchange of India", registrationDate: "22 Mar 2021", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.2", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", keyLength: 2048, ca: "Let's Encrypt", certStatus: "Valid", expiryDate: "2026-05-03", firstSeenDate: "2021-03-22", hsts: true, forwardSecrecy: true, shadowAsset: true, shadowStatus: "new", trafficClass: "Medium", knownVulns: 0, softwareProduct: "nginx", softwareVersion: "1.24.0", productType: "File Portal", port: "443", subnet: "52.21.84.0/24", asn: "AS9583", netname: "PNB-TRAINING", location: "Pune, India", company: "Punjab National Bank", nameserver: "shadow-ns1.external.net", internalKnown: false },
+          { assetName: "proxy.pnb.bank.in", url: "https://proxy.pnb.bank.in", ipv4: "49.51.98.173", ipv6: "2405:201:4002::173", type: "Reverse Proxy", owner: "Infra Ops", serverType: "openresty", registrar: "National Internet Exchange of India", registrationDate: "12 Jan 2022", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.2", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384", keyLength: 2048, ca: "Thawte", certStatus: "Valid", expiryDate: "2026-10-15", firstSeenDate: "2022-01-12", hsts: true, forwardSecrecy: true, shadowAsset: false, shadowStatus: "confirmed", trafficClass: "High", knownVulns: 1, softwareProduct: "OpenResty", softwareVersion: "1.25.3.2", productType: "Proxy", port: "443", subnet: "49.51.98.0/24", asn: "AS9583", netname: "PNB-EDGE", location: "Hyderabad, India", company: "Punjab National Bank", nameserver: "ns2.pnb.bank.in", internalKnown: true },
+          { assetName: "sandbox-loans.pnb-labs.in", url: "https://sandbox-loans.pnb-labs.in", ipv4: "44.212.90.41", ipv6: "2405:201:4002::41", type: "Sandbox API", owner: "Innovation Lab", serverType: "nginx", registrar: "National Internet Exchange of India", registrationDate: "09 Jan 2024", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.3", cipherSuite: "TLS_AES_128_GCM_SHA256", keyLength: 3072, ca: "Let's Encrypt", certStatus: "Valid", expiryDate: "2026-08-28", firstSeenDate: "2024-01-09", hsts: true, forwardSecrecy: true, shadowAsset: true, shadowStatus: "new", trafficClass: "Medium", knownVulns: 0, softwareProduct: "nginx", softwareVersion: "1.25.4", productType: "Sandbox", port: "443", subnet: "44.212.90.0/24", asn: "AS9583", netname: "PNB-LABS", location: "Noida, India", company: "Punjab National Bank", nameserver: "labs-ns.external.net", internalKnown: false },
+          { assetName: "postman.pnb.bank.in", url: "https://postman.pnb.bank.in", ipv4: "66.68.26.93", ipv6: "2405:201:4002::93", type: "Developer Portal", owner: "Developer Experience", serverType: "nginx", registrar: "National Internet Exchange of India", registrationDate: "11 Nov 2023", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.2", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384", keyLength: 2048, ca: "DigiCert", certStatus: "Valid", expiryDate: "2026-12-12", firstSeenDate: "2023-11-11", hsts: true, forwardSecrecy: true, shadowAsset: false, shadowStatus: "false_positive", trafficClass: "Medium", knownVulns: 0, softwareProduct: "nginx", softwareVersion: "1.23.4", productType: "Portal", port: "443", subnet: "66.68.26.0/24", asn: "AS9583", netname: "PNB-DEV", location: "Kolkata, India", company: "Punjab National Bank", nameserver: "ns5.pnb.bank.in", internalKnown: true },
+          { assetName: "atm-switch-ops.pnb.bank.in", url: "https://atm-switch-ops.pnb.bank.in", ipv4: "40.59.99.173", ipv6: "2405:201:4002::173:2", type: "Switch Ops", owner: "ATM Operations", serverType: "iis", registrar: "National Internet Exchange of India", registrationDate: "01 Mar 2018", lastScan: "30 Mar 2026", tlsVersion: "TLS 1.2", cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256", keyLength: 2048, ca: "Entrust", certStatus: "Valid", expiryDate: "2026-06-01", firstSeenDate: "2018-03-01", hsts: false, forwardSecrecy: false, shadowAsset: false, shadowStatus: "new", trafficClass: "Critical", knownVulns: 1, softwareProduct: "Microsoft IIS", softwareVersion: "10.0", productType: "Operations Portal", port: "443", subnet: "40.59.99.0/24", asn: "AS9583", netname: "PNB-OPS", location: "Lucknow, India", company: "Punjab National Bank", nameserver: "ns2.pnb.bank.in", internalKnown: true },
+          { assetName: "mail-relay.pnb.bank.in", url: "https://mail-relay.pnb.bank.in", ipv4: "18.88.12.77", ipv6: "2405:201:4002::77", type: "SMTP Relay", owner: "Messaging", serverType: "apache", registrar: "National Internet Exchange of India", registrationDate: "03 May 2017", lastScan: "30 Mar 2026", tlsVersion: "SSL 3.0", cipherSuite: "TLS_RSA_WITH_DES_CBC_SHA", keyLength: 768, ca: "Self-Signed", certStatus: "Misconfigured", expiryDate: "2026-04-02", firstSeenDate: "2017-05-03", hsts: false, forwardSecrecy: false, shadowAsset: false, shadowStatus: "confirmed", trafficClass: "High", knownVulns: 4, softwareProduct: "Exim", softwareVersion: "4.89", productType: "Mail Gateway", port: "25,465", subnet: "18.88.12.0/24", asn: "AS9583", netname: "PNB-MAIL", location: "Jaipur, India", company: "Punjab National Bank", nameserver: "ns-mail.pnb.bank.in", internalKnown: true }
+        ]
+      },
+      "api.pnbpayments.in": { scannedAt: "30 Mar 2026 20:30 IST", assets: [] },
+      "swift-gateway.pnb.bank.in": { scannedAt: "30 Mar 2026 20:30 IST", assets: [] },
+      "corp-auth.pnbsecure.in": { scannedAt: "30 Mar 2026 20:30 IST", assets: [] }
+    };
+    scenarioLibrary["api.pnbpayments.in"].assets = scenarioLibrary["pnb.bank.in"].assets.filter((asset) => ["api.pnbpayments.in", "proxy.pnb.bank.in", "sandbox-loans.pnb-labs.in", "postman.pnb.bank.in"].includes(asset.assetName));
+    scenarioLibrary["swift-gateway.pnb.bank.in"].assets = scenarioLibrary["pnb.bank.in"].assets.filter((asset) => ["swift-gateway.pnb.bank.in", "legacy-admin.pnb.bank.in", "mail-relay.pnb.bank.in", "atm-switch-ops.pnb.bank.in"].includes(asset.assetName));
+    scenarioLibrary["corp-auth.pnbsecure.in"].assets = scenarioLibrary["pnb.bank.in"].assets.filter((asset) => ["corp-auth.pnbsecure.in", "internet-banking.pnb.bank.in", "atm-switch-ops.pnb.bank.in"].includes(asset.assetName));
+
+    const rbiMap = {
+      Elite: { ref: "RBI/2023-24/101", compliance: "Compliant", action: "Maintain modern configuration and continue periodic attestation." },
+      Standard: { ref: "RBI/2023-24/101", compliance: "Partially Compliant", action: "Harden TLS baseline and standardize strong cipher suites." },
+      Legacy: { ref: "RBI/2023-24/101", compliance: "At Risk", action: "Disable legacy protocols and rotate certificates within current quarter." },
+      Critical: { ref: "RBI/2023-24/101", compliance: "Non-Compliant", action: "Immediate isolation, patching, and executive escalation required." }
+    };
+    const colors = { Elite: "#4be3a6", Standard: "#f5bf4b", Legacy: "#ff9559", Critical: "#ff5f6d", tls13: "#68d8ff", tls12: "#8effc8", tls11: "#f5bf4b", tls10: "#ff9559", ssl3: "#ff5f6d" };
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    const DATE_MIN_YEAR = 2000;
+    const DATE_MAX_YEAR = 2100;
+    function formatDateInput(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    }
+    function getDefaultDateRange() {
+      const end = new Date();
+      const start = new Date(end.getTime() - (29 * ONE_DAY_MS));
+      return { start: formatDateInput(start), end: formatDateInput(end) };
+    }
+    const defaultDateRange = getDefaultDateRange();
+    function normalizeBackendUrl(raw) {
+      let url = String(raw || "").trim();
+      if (!url) return "";
+      if (!/^https?:\/\//i.test(url)) {
+        if (url.startsWith("//")) {
+          url = `${window.location.protocol}${url}`;
+        } else {
+          const assumeHttp = window.location.protocol === "file:" ? "http:" : window.location.protocol;
+          url = `${assumeHttp}//${url}`;
+        }
+      }
+      try {
+        const parsed = new URL(url);
+        url = `${parsed.protocol}//${parsed.host}`;
+      } catch (error) {
+        // Keep original if it cannot be parsed as a URL.
+      }
+      return url.replace(/\/+$/, "");
+    }
+    function getInitialBackendUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const param = params.get("backend");
+      const stored = localStorage.getItem("ciphersense-backend-url");
+      const defaultBackend = window.location.protocol === "file:"
+        ? "http://127.0.0.1:8000"
+        : window.location.origin;
+      return normalizeBackendUrl(param || stored || defaultBackend);
+    }
+    const initialBackendUrl = getInitialBackendUrl();
+    const state = {
+      target: "pnb.bank.in", startDate: defaultDateRange.start, endDate: defaultDateRange.end, discoveryTab: "domains", workflow: "all", search: "", progress: 0,
+      currentData: [], scheduledReports: JSON.parse(localStorage.getItem("ciphersense-scheduled-reports") || "[]"), reportText: "No report generated yet.", selectedAsset: "", selectedRemediation: "",
+      backendUrl: initialBackendUrl,
+      liveScenario: null,
+      backendHealthy: false,
+      validationMode: "fast",
+      activeQuickProfile: "banking",
+      juryMode: localStorage.getItem("ciphersense-jury-mode") === "1",
+      sidebarCollapsed: localStorage.getItem("ciphersense-sidebar-collapsed") === "1"
+    };
+
+    function clone(value) { return JSON.parse(JSON.stringify(value)); }
+    function normalizeTargetInput(rawTarget) {
+      let target = String(rawTarget || "").trim().toLowerCase();
+      target = target.replace(/^https?:\/\//, "").split("/")[0].replace(/\.+$/, "");
+      if (!target) return "pnb.bank.in";
+      if (target === "pnb") return "pnb.bank.in";
+      return target;
+    }
+    function deriveQuickTargetBase(rawTarget) {
+      const normalized = normalizeTargetInput(rawTarget);
+      const parts = normalized.split(".");
+      if (parts.length <= 2) return normalized;
+      const functionalPrefixes = new Set(["www", "api", "payments", "swift", "swift-gateway", "auth", "corp-auth", "login", "sso", "identity", "gateway", "vpn", "mobile", "internet-banking"]);
+      if (functionalPrefixes.has(parts[0])) {
+        return parts.slice(1).join(".");
+      }
+      return normalized;
+    }
+    function getProfilePreferredTarget(base, profile) {
+      const normalizedBase = normalizeTargetInput(base);
+      const knownTargets = {
+        "pnb.bank.in": {
+          banking: "pnb.bank.in",
+          payments: "api.pnbpayments.in",
+          swift: "swift-gateway.pnb.bank.in",
+          auth: "corp-auth.pnbsecure.in"
+        }
+      };
+      if (knownTargets[normalizedBase] && knownTargets[normalizedBase][profile]) {
+        return knownTargets[normalizedBase][profile];
+      }
+      if (profile === "payments") return `api.${normalizedBase}`;
+      if (profile === "swift") return `swift-gateway.${normalizedBase}`;
+      if (profile === "auth") return `auth.${normalizedBase}`;
+      return normalizedBase;
+    }
+    function updateQuickTargetMappings(seedTarget) {
+      const base = deriveQuickTargetBase(seedTarget || state.target || "pnb.bank.in");
+      const mappings = [
+        { label: "Banking", target: getProfilePreferredTarget(base, "banking"), profile: "banking" },
+        { label: "Payments API", target: getProfilePreferredTarget(base, "payments"), profile: "payments" },
+        { label: "SWIFT Gateway", target: getProfilePreferredTarget(base, "swift"), profile: "swift" },
+        { label: "Auth Cluster", target: getProfilePreferredTarget(base, "auth"), profile: "auth" }
+      ];
+      const chips = [...document.querySelectorAll("#quickTargets .chip")];
+      chips.forEach((chip, index) => {
+        const mapping = mappings[index];
+        if (!mapping) return;
+        chip.textContent = mapping.label;
+        chip.dataset.target = mapping.target;
+        chip.dataset.profile = mapping.profile;
+        chip.title = `Run scan on ${mapping.target}`;
+        chip.classList.toggle("active", state.activeQuickProfile === mapping.profile);
+      });
+    }
+    function resolveScenarioFallback(target, profile) {
+      if (!scenarioLibrary) return target;
+      const base = deriveQuickTargetBase(target);
+      const candidates = profile === "payments"
+        ? [getProfilePreferredTarget(base, "payments"), `api.${base}`, `payments.${base}`]
+        : profile === "swift"
+        ? [getProfilePreferredTarget(base, "swift"), `swift-gateway.${base}`, `swift.${base}`, `treasury.${base}`]
+        : profile === "auth"
+        ? [getProfilePreferredTarget(base, "auth"), `corp-auth.${base}`, `auth.${base}`, `login.${base}`, `sso.${base}`]
+        : [getProfilePreferredTarget(base, "banking"), base, `www.${base}`];
+      for (const candidate of candidates) {
+        if (scenarioLibrary[candidate]) return candidate;
+      }
+      return scenarioLibrary[target] ? target : "pnb.bank.in";
+    }
+    function buildScanCandidates(target, profile = "banking") {
+      const normalized = normalizeTargetInput(target);
+      const base = deriveQuickTargetBase(normalized);
+      const firstLabel = normalized.split(".")[0];
+      const candidates = [normalized, getProfilePreferredTarget(base, profile)];
+      if (firstLabel === "api" || firstLabel === "payments") {
+        candidates.push(`payments.${base}`, `api-gateway.${base}`, `gateway.${base}`);
+      } else if (firstLabel === "swift" || firstLabel === "swift-gateway") {
+        candidates.push(`swift-gateway.${base}`, `swift.${base}`, `treasury.${base}`);
+      } else if (firstLabel === "auth" || firstLabel === "login") {
+        candidates.push(`auth.${base}`, `login.${base}`, `sso.${base}`, `corp-auth.${base}`);
+      } else {
+        candidates.push(base);
+        candidates.push(`www.${base}`);
+      }
+      if (profile === "payments") {
+        candidates.push(`api.${base}`, `payments.${base}`, `gateway.${base}`);
+      } else if (profile === "swift") {
+        candidates.push(`swift-gateway.${base}`, `swift.${base}`, `treasury.${base}`);
+      } else if (profile === "auth") {
+        candidates.push(`corp-auth.${base}`, `auth.${base}`, `login.${base}`, `sso.${base}`, `identity.${base}`);
+      } else {
+        candidates.push(base, `www.${base}`, `internet-banking.${base}`);
+      }
+      const unique = [];
+      const seen = new Set();
+      for (const item of candidates) {
+        const cleaned = normalizeTargetInput(item);
+        if (!cleaned || seen.has(cleaned)) continue;
+        seen.add(cleaned);
+        unique.push(cleaned);
+      }
+      return unique;
+    }
+    function buildRescueCandidates(target, profile = "banking", existing = []) {
+      const normalized = normalizeTargetInput(target);
+      const base = deriveQuickTargetBase(normalized);
+      const rescue = profile === "payments"
+        ? [getProfilePreferredTarget(base, "payments"), `api.${base}`, `payments.${base}`, `api-gateway.${base}`, `gateway.${base}`]
+        : profile === "swift"
+        ? [getProfilePreferredTarget(base, "swift"), `swift.${base}`, `swift-gateway.${base}`, `treasury.${base}`]
+        : profile === "auth"
+        ? [getProfilePreferredTarget(base, "auth"), `corp-auth.${base}`, `auth.${base}`, `login.${base}`, `sso.${base}`, `identity.${base}`]
+        : [getProfilePreferredTarget(base, "banking"), base, `www.${base}`, `internet-banking.${base}`, `online.${base}`];
+      const blocked = new Set((existing || []).map((item) => normalizeTargetInput(item)));
+      const unique = [];
+      const seen = new Set();
+      for (const item of rescue) {
+        const cleaned = normalizeTargetInput(item);
+        if (!cleaned || blocked.has(cleaned) || seen.has(cleaned)) continue;
+        seen.add(cleaned);
+        unique.push(cleaned);
+      }
+      return unique;
+    }
+    function getProfileTokens(profile) {
+      if (profile === "payments") return ["api", "payments", "pay", "upi", "imps", "neft", "rtgs", "gateway"];
+      if (profile === "swift") return ["swift", "treasury", "gateway"];
+      if (profile === "auth") return ["auth", "login", "sso", "identity", "oauth"];
+      return ["bank", "online", "internet", "retail", "corporate", "www"];
+    }
+    function assetMatchesProfile(assetName, profile) {
+      if (!assetName) return false;
+      if (profile === "banking") return true;
+      const host = String(assetName).toLowerCase();
+      const tokens = getProfileTokens(profile);
+      return tokens.some((token) => host.includes(token));
+    }
+    function scopeAssetsForProfile(assets, profile) {
+      if (!Array.isArray(assets) || !assets.length) return [];
+      if (profile === "banking") return assets;
+      const matched = assets.filter((asset) => assetMatchesProfile(asset.assetName, profile));
+      return matched.length ? matched : assets;
+    }
+    function buildIsoDate(year, month, day, fallback) {
+      if (year < DATE_MIN_YEAR || year > DATE_MAX_YEAR) return fallback;
+      if (month < 1 || month > 12 || day < 1 || day > 31) return fallback;
+      const dt = new Date(Date.UTC(year, month - 1, day));
+      if (dt.getUTCFullYear() !== year || dt.getUTCMonth() + 1 !== month || dt.getUTCDate() !== day) return fallback;
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+    function sanitizeDateValue(raw, fallbackIso) {
+      const value = String(raw || "").trim();
+      if (!value) return fallbackIso;
+      let match = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (match) {
+        return buildIsoDate(Number(match[1]), Number(match[2]), Number(match[3]), fallbackIso);
+      }
+      match = value.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+      if (match) {
+        const month = Number(match[1]);
+        const day = Number(match[2]);
+        let year = Number(match[3]);
+        if (year < 100) year += 2000;
+        if (year < DATE_MIN_YEAR || year > DATE_MAX_YEAR) year = new Date().getFullYear();
+        return buildIsoDate(year, month, day, fallbackIso);
+      }
+      return fallbackIso;
+    }
+    function normalizeScanDateInputs() {
+      const startInput = document.getElementById("startDate");
+      const endInput = document.getElementById("endDate");
+      if (!startInput || !endInput) return { corrected: false };
+
+      const fallbackStart = state.startDate || defaultDateRange.start;
+      const fallbackEnd = state.endDate || defaultDateRange.end;
+      const rawStart = startInput.value;
+      const rawEnd = endInput.value;
+
+      let normalizedStart = sanitizeDateValue(rawStart, fallbackStart);
+      let normalizedEnd = sanitizeDateValue(rawEnd, fallbackEnd);
+      if (normalizedStart > normalizedEnd) {
+        const temp = normalizedStart;
+        normalizedStart = normalizedEnd;
+        normalizedEnd = temp;
+      }
+
+      const startCorrected = rawStart !== normalizedStart;
+      const endCorrected = rawEnd !== normalizedEnd;
+      startInput.classList.toggle("invalid-date", startCorrected);
+      endInput.classList.toggle("invalid-date", endCorrected);
+      startInput.value = normalizedStart;
+      endInput.value = normalizedEnd;
+      state.startDate = normalizedStart;
+      state.endDate = normalizedEnd;
+      return { corrected: startCorrected || endCorrected };
+    }
+    function isWeakCipher(cipher) { return /(3DES|DES|CBC|RC4)/i.test(cipher) && !/GCM|CHACHA20/i.test(cipher); }
+    function normalizeTlsVersion(version) {
+      if (version.includes("1.3")) return 1.3;
+      if (version.includes("1.2")) return 1.2;
+      if (version.includes("1.1")) return 1.1;
+      if (version.includes("1.0")) return 1.0;
+      return 0.3;
+    }
+    function classifyAsset(asset) {
+      if (asset.tlsVersion.includes("SSL") || asset.keyLength < 1024) return "Critical";
+      if (normalizeTlsVersion(asset.tlsVersion) <= 1.1 || isWeakCipher(asset.cipherSuite) || asset.keyLength < 2048) return "Legacy";
+      if (normalizeTlsVersion(asset.tlsVersion) >= 1.2 && asset.keyLength >= 2048 && (asset.cipherSuite.includes("GCM") || asset.cipherSuite.includes("CHACHA20")) && asset.forwardSecrecy && asset.hsts) return "Elite";
+      return "Standard";
+    }
+    function toNumber(value, fallback = 0) {
+      if (value === null || value === undefined || value === "") return fallback;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    }
+    function normalizeAssetForUi(asset) {
+      const copy = { ...asset };
+      const firstSeen = String(copy.firstSeenDate || copy.registrationDate || "2026-01-01");
+      const firstSeenYear = toNumber(firstSeen.slice(0, 4), 2026);
+      copy.keyLength = toNumber(copy.keyLength, 2048);
+      copy.harvestWindowYears = toNumber(copy.harvestWindowYears, Math.max(0, 2026 - firstSeenYear));
+      copy.riskTier = copy.riskTier || classifyAsset(copy);
+      copy.pqcReady = typeof copy.pqcReady === "boolean" ? copy.pqcReady : copy.riskTier === "Elite";
+      copy.quantumClockYears = toNumber(
+        copy.quantumClockYears,
+        copy.riskTier === "Critical" ? 2 : copy.riskTier === "Legacy" ? 4 : copy.riskTier === "Standard" ? 7 : 11
+      );
+      if (!copy.scoreBreakdown || typeof copy.scoreBreakdown !== "object") {
+        const scores = calculateAssetScores(copy);
+        copy.scoreBreakdown = scores;
+        copy.cyberRating = toNumber(copy.cyberRating, scores.score);
+      } else {
+        const breakdown = { ...copy.scoreBreakdown };
+        breakdown.tlsScore = toNumber(breakdown.tlsScore, 0);
+        breakdown.cipherScore = toNumber(breakdown.cipherScore, 0);
+        breakdown.certScore = toNumber(breakdown.certScore, 0);
+        breakdown.pqcScore = toNumber(breakdown.pqcScore, breakdown.pqcReadinessScore);
+        breakdown.harvestPenalty = toNumber(breakdown.harvestPenalty, 0);
+        copy.scoreBreakdown = breakdown;
+        copy.cyberRating = toNumber(copy.cyberRating, breakdown.tlsScore + breakdown.cipherScore + breakdown.certScore + breakdown.pqcScore - breakdown.harvestPenalty);
+      }
+      return copy;
+    }
+    function getRiskClassName(tier) { return tier === "Elite" ? "risk-elite" : tier === "Standard" ? "risk-standard" : tier === "Legacy" ? "risk-legacy" : "risk-critical"; }
+    function getStatusClassName(status) { return status === "confirmed" ? "status-confirmed" : status === "new" ? "status-new" : "status-false_positive"; }
+    function calculateAssetScores(asset) {
+      const tlsScore = normalizeTlsVersion(asset.tlsVersion) >= 1.3 ? 250 : normalizeTlsVersion(asset.tlsVersion) >= 1.2 ? 200 : normalizeTlsVersion(asset.tlsVersion) >= 1.1 ? 110 : asset.tlsVersion.includes("SSL") ? 35 : 70;
+      const cipherScore = asset.cipherSuite.includes("CHACHA20") || asset.cipherSuite.includes("AES_256_GCM") ? 240 : asset.cipherSuite.includes("AES_128_GCM") || asset.cipherSuite.includes("AES_256") ? 205 : isWeakCipher(asset.cipherSuite) ? 80 : 140;
+      const certScore = asset.keyLength >= 4096 ? 245 : asset.keyLength >= 3072 ? 225 : asset.keyLength >= 2048 ? 185 : asset.keyLength >= 1024 ? 110 : 40;
+      const pqcScore = classifyAsset(asset) === "Elite" ? 235 : classifyAsset(asset) === "Standard" ? 180 : classifyAsset(asset) === "Legacy" ? 90 : 35;
+      const harvestPenalty = Math.max(0, asset.harvestWindowYears - 3) * 10;
+      const score = Math.max(0, tlsScore + cipherScore + certScore + pqcScore - harvestPenalty - (asset.shadowAsset && asset.shadowStatus !== "confirmed" ? 15 : 0));
+      return { tlsScore, cipherScore, certScore, pqcScore, harvestPenalty, score };
+    }
+    function enhanceAssets(assets) {
+      return assets.map((asset) => {
+        const riskTier = classifyAsset(asset);
+        const firstSeenYear = Number(asset.firstSeenDate.slice(0, 4));
+        const harvestWindowYears = 2026 - firstSeenYear;
+        const quantumClockYears = riskTier === "Critical" ? 2 : riskTier === "Legacy" ? 4 : riskTier === "Standard" ? 7 : 11;
+        const pqcReady = riskTier === "Elite";
+        const scores = calculateAssetScores({ ...asset, riskTier, harvestWindowYears });
+        return { ...asset, riskTier, pqcReady, harvestWindowYears, quantumClockYears, cyberRating: scores.score, scoreBreakdown: scores };
+      });
+    }
+    function buildDiscoveryRows(assets) {
+      return {
+        domains: assets.map((asset) => ({ workflow: asset.shadowStatus, detectionDate: asset.lastScan, domainName: asset.assetName, registrationDate: asset.registrationDate, registrar: asset.registrar, companyName: asset.company })),
+        ssl: assets.map((asset) => ({ workflow: asset.shadowStatus, detectionDate: asset.lastScan, fingerprint: asset.assetName.split("").reduce((acc, char) => acc + char.charCodeAt(0).toString(16), "").slice(0, 40), validFrom: asset.firstSeenDate, commonName: asset.assetName, companyName: asset.company, authority: asset.ca })),
+        ip: assets.map((asset) => ({ workflow: asset.shadowStatus, detectionDate: asset.lastScan, ipAddress: asset.ipv4, ports: asset.port, subnet: asset.subnet, asn: asset.asn, netname: asset.netname, location: asset.location, company: asset.company })),
+        software: assets.map((asset) => ({ workflow: asset.shadowStatus, detectionDate: asset.lastScan, product: asset.softwareProduct, version: asset.softwareVersion, type: asset.productType, port: asset.port, host: asset.assetName, companyName: asset.company }))
+      };
+    }
+    function getCurrentScenario() {
+      if (state.liveScenario && state.liveScenario.assets && state.liveScenario.assets.length) {
+        const liveAssets = clone(state.liveScenario.assets).map(normalizeAssetForUi);
+        return {
+          scannedAt: state.liveScenario.scannedAt || new Date().toISOString(),
+          assets: liveAssets,
+          enterpriseScore: toNumber(state.liveScenario.enterpriseScore, null),
+          enterpriseTier: state.liveScenario.enterpriseTier || "",
+          summary: state.liveScenario.summary || {}
+        };
+      }
+      const scenario = scenarioLibrary[state.target] || scenarioLibrary["pnb.bank.in"];
+      return { scannedAt: scenario.scannedAt, assets: enhanceAssets(clone(scenario.assets)) };
+    }
+    function formatTier(score) { if (score < 400) return "Legacy"; if (score <= 700) return "Standard"; return "Elite-PQC"; }
+    function buildEnterpriseMetrics(assets, scenarioMeta = null) {
+      if (!assets.length) {
+        return { average: { tls: 0, cipher: 0, cert: 0, pqc: 0 }, penalties: { shadow: 0, harvest: 0 }, raw: 0, score: 0, tier: "Legacy" };
+      }
+      const sum = assets.reduce((acc, asset) => {
+        const breakdown = asset.scoreBreakdown || {};
+        acc.tls += toNumber(breakdown.tlsScore, 0);
+        acc.cipher += toNumber(breakdown.cipherScore, 0);
+        acc.cert += toNumber(breakdown.certScore, 0);
+        acc.pqc += toNumber(breakdown.pqcScore, breakdown.pqcReadinessScore);
+        return acc;
+      }, { tls: 0, cipher: 0, cert: 0, pqc: 0 });
+      const average = { tls: Math.round(sum.tls / assets.length), cipher: Math.round(sum.cipher / assets.length), cert: Math.round(sum.cert / assets.length), pqc: Math.round(sum.pqc / assets.length) };
+      const averageHarvestExcess = assets.reduce((acc, asset) => acc + Math.max(0, asset.harvestWindowYears - 3), 0) / assets.length;
+      const penalties = { shadow: Math.min(75, assets.filter((asset) => asset.shadowAsset && asset.shadowStatus !== "confirmed").length * 15), harvest: Math.min(60, Math.round(averageHarvestExcess * 8)) };
+      const raw = average.tls + average.cipher + average.cert + average.pqc;
+      const normalization = Math.round(percent(assets.filter((asset) => ["Elite", "Standard"].includes(asset.riskTier)).length, assets.length) * 0.7);
+      const computedScore = Math.max(0, Math.min(1000, raw - penalties.shadow - penalties.harvest + normalization));
+      const backendScore = toNumber(scenarioMeta?.enterpriseScore, Number.NaN);
+      const score = Number.isFinite(backendScore) ? backendScore : computedScore;
+      const tier = scenarioMeta?.enterpriseTier || formatTier(score);
+      return { average, penalties, raw, score, tier };
+    }
+    function percent(value, total) { return total ? Math.round((value / total) * 100) : 0; }
+    function setBackendBadge(ok, text) {
+      const badge = document.getElementById("backendBadge");
+      if (!badge) return;
+      badge.classList.toggle("ok", Boolean(ok));
+      badge.innerHTML = `<span class="dot"></span>${text}`;
+    }
+    function updateBackendUrlDisplay() {
+      const backendUrlInput = document.getElementById("backendUrlInput");
+      const backendUrlMsg = document.getElementById("backendUrlMsg");
+      const normalized = normalizeBackendUrl(state.backendUrl);
+      if (backendUrlInput && document.activeElement !== backendUrlInput) {
+        backendUrlInput.value = normalized;
+      }
+      if (!backendUrlMsg) return;
+      if (!normalized) {
+        backendUrlMsg.textContent = "Backend URL not set yet.";
+        return;
+      }
+      const pageIsSecure = window.location.protocol === "https:";
+      const mixedContent = pageIsSecure && normalized.startsWith("http://");
+      backendUrlMsg.textContent = mixedContent
+        ? `Using backend: ${normalized} (blocked on HTTPS pages; use an https backend or same-origin /api).`
+        : `Using backend: ${normalized}`;
+    }
+    async function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const input = document.createElement("textarea");
+      input.value = text;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand("copy");
+      input.remove();
+      return true;
+    }
+    function getApiBases() {
+      const bases = [];
+      if (window.location.protocol !== "file:") {
+        bases.push("/api");
+      }
+      const normalized = normalizeBackendUrl(state.backendUrl);
+      if (normalized) {
+        const pageIsSecure = window.location.protocol === "https:";
+        if (pageIsSecure && normalized.startsWith("http://")) {
+          bases.push(`https://${normalized.slice("http://".length)}/api`);
+        } else {
+          bases.push(`${normalized}/api`);
+        }
+      }
+      return [...new Set(bases)];
+    }
+    async function apiRequest(path, options = {}, timeoutMs = 12000, markUnreachableOnFailure = true) {
+      const bases = getApiBases();
+      let lastError = null;
+      for (const base of bases) {
+        const controller = new AbortController();
+        const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const response = await fetch(`${base}${path}`, { ...options, signal: controller.signal });
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch (e) {
+            payload = null;
+          }
+          if (!response.ok) {
+            throw new Error((payload && (payload.message || payload.error)) || `HTTP ${response.status}`);
+          }
+          state.backendHealthy = true;
+          setBackendBadge(true, "Backend status: Connected");
+          return payload;
+        } catch (error) {
+          lastError = error.name === "AbortError"
+            ? new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`)
+            : error;
+        } finally {
+          clearTimeout(timeoutHandle);
+        }
+      }
+      if (markUnreachableOnFailure) {
+        state.backendHealthy = false;
+        setBackendBadge(false, "Backend status: Not reachable");
+        const helperMsg = document.getElementById("helperMsg");
+        if (helperMsg) {
+          const normalized = normalizeBackendUrl(state.backendUrl);
+          helperMsg.textContent = normalized
+            ? `Backend not reachable at ${normalized}. Run 'npm run backend' in a separate PowerShell terminal.`
+            : "Backend not reachable. Run 'npm run backend' in a separate PowerShell terminal.";
+        }
+      }
+      throw lastError || new Error("Failed to reach backend API");
+    }
+    async function checkBackendHealth() {
+      try {
+        await apiRequest("/health", { method: "GET" }, 5000);
+        const helperMsg = document.getElementById("helperMsg");
+        if (helperMsg) {
+          helperMsg.textContent = "Backend connected. Live scan is ready.";
+        }
+      } catch (error) {
+        const statusEl = document.getElementById("scanStatus");
+        if (statusEl && !state.currentData.length) {
+          statusEl.textContent = "Scanner backend not connected yet. Start with: npm run backend. Demo mode will still work.";
+        }
+      }
+    }
+    function renderHero(assets, metrics) {
+      document.getElementById("enterpriseScore").textContent = metrics.score;
+      document.getElementById("enterpriseTier").textContent = metrics.tier;
+      const shadowAssets = assets.filter((asset) => asset.shadowAsset);
+      const confidenceValues = assets.map((asset) => Number(asset.confidenceScore)).filter((value) => !Number.isNaN(value) && value > 0);
+      const averageConfidence = confidenceValues.length
+        ? Math.round(confidenceValues.reduce((acc, value) => acc + value, 0) / confidenceValues.length)
+        : Number(state.liveScenario?.summary?.averageConfidence || 0);
+      const confidenceLevel = averageConfidence >= 85 ? "High" : averageConfidence >= 65 ? "Medium" : averageConfidence > 0 ? "Low" : "N/A";
+      const confidenceNote = state.liveScenario?.aiValidationNote || "Confidence is computed from DNS, TLS certificate, consistency probes, and CT-log evidence.";
+      document.getElementById("shadowCount").textContent = shadowAssets.length;
+      document.getElementById("harvestAverage").textContent = `${Math.round(assets.reduce((acc, asset) => acc + asset.harvestWindowYears, 0) / assets.length)}y`;
+      document.getElementById("pqcReadyShare").textContent = `${percent(assets.filter((asset) => asset.pqcReady).length, assets.length)}%`;
+      document.getElementById("dataConfidence").textContent = averageConfidence ? `${averageConfidence}%` : "N/A";
+      document.getElementById("dataConfidenceLevel").textContent = averageConfidence ? `${confidenceLevel} confidence` : "Validation pending";
+      document.getElementById("confidenceNote").textContent = confidenceNote;
+      const ringDegrees = Math.max(10, Math.round((metrics.score / 1000) * 360));
+      document.getElementById("scoreRing").style.background = `radial-gradient(circle closest-side, rgba(7, 19, 31, 0.94) 68%, transparent 70%), conic-gradient(var(--accent) 0deg, var(--accent-2) ${ringDegrees}deg, rgba(255,255,255,0.08) ${ringDegrees}deg 360deg)`;
+      const stats = [
+        ["Assets surveyed", assets.length, "Public surface analyzed across domains, APIs, VPNs, and edge services."],
+        ["Critical exposures", assets.filter((asset) => asset.riskTier === "Critical").length, "Immediate containment or patching required."],
+        ["Weak cryptography", assets.filter((asset) => isWeakCipher(asset.cipherSuite)).length, "Quantum-unsafe or outdated cryptographic posture."],
+        ["Expiring certificates", assets.filter((asset) => new Date(asset.expiryDate) < new Date("2026-06-15")).length, "Certificates needing renewal inside the near-term window."]
+      ];
+      document.getElementById("heroStats").innerHTML = stats.map(([label, value, foot]) => `<div class="panel kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div>`).join("");
+
+      const alertLine = shadowAssets.length
+        ? shadowAssets
+            .slice(0, 3)
+            .map((asset) => `${asset.assetName} - ${asset.tlsVersion}, ${asset.cipherSuite}, First seen ${asset.firstSeenDate}`)
+            .join(" | ")
+        : "No shadow assets discovered outside official inventory in the latest scan cycle.";
+      const alertEl = document.getElementById("shadowAlertStrip");
+      if (alertEl) {
+        alertEl.innerHTML = `WARNING: SHADOW ASSET ALERT - ${shadowAssets.length} assets discovered not in official inventory. ${alertLine}`;
+      }
+    }
+    function renderModuleGuide() {
+      const modules = [
+        { title: "Home Dashboard", how: "Merges scan evidence into one command view: score, shadow alerts, migration pressure, and confidence.", benefit: "Executives and SecOps get one trusted status picture instead of fragmented tools." },
+        { title: "Asset Inventory", how: "Builds a cryptographic registry per host (TLS, key-size, CA, cert expiry, exposure years).", benefit: "You know exactly which assets are weak and in what order to patch." },
+        { title: "Asset Discovery", how: "Finds domains, SSL endpoints, IP/ports, and software fingerprints, then marks workflow status.", benefit: "Catches unknown internet-facing assets before attackers do." },
+        { title: "CBOM", how: "Generates crypto bill of materials with ciphers, key lengths, protocol mix, and compliance mapping.", benefit: "Audit-ready evidence for RBI and internal governance in minutes." },
+        { title: "Posture of PQC", how: "Classifies each asset into Elite/Standard/Legacy/Critical with remediation recommendations.", benefit: "Turns quantum-readiness into measurable action plans." },
+        { title: "Cyber Rating", how: "Scores enterprise posture (0-1000) from TLS strength, ciphers, certificates, and penalties.", benefit: "Creates a board-level KPI for security progress tracking." },
+        { title: "Reporting", how: "Produces executive, scheduled, and on-demand outputs with compliance-ready wording.", benefit: "Faster approvals and less manual report preparation effort." },
+        { title: "Migration Adviser", how: "Outputs server-specific remediation templates plus approval and rollback notes.", benefit: "Reduces patch risk while speeding production migration." }
+      ];
+      const host = document.getElementById("moduleGuideGrid");
+      if (!host) return;
+      host.innerHTML = modules.map((module) => `<div class="panel"><h3>${module.title}</h3><p><strong>How it works:</strong> ${module.how}</p><p><strong>Benefit:</strong> ${module.benefit}</p></div>`).join("");
+    }
+    function renderFeed(assets, scenario) {
+      const feed = [
+        { title: "Shadow asset discovered", body: `${assets.find((asset) => asset.shadowAsset)?.assetName || "None"} appeared in CT logs but is absent from the uploaded inventory.`, time: scenario.scannedAt },
+        { title: "Cipher drift alert", body: `${assets.find((asset) => asset.riskTier === "Legacy")?.assetName || "No legacy host"} still permits CBC-based negotiation and lacks forward secrecy.`, time: "30 Mar 2026 19:54 IST" },
+        { title: "Critical service nearing expiry", body: `${assets.find((asset) => asset.certStatus !== "Valid")?.assetName || "All certs valid"} needs certificate rotation before the next reporting cycle.`, time: "30 Mar 2026 18:22 IST" },
+        { title: "RBI compliance mapping updated", body: "All high-risk findings mapped to RBI/2023-24/101 with recommended action attached to the report payload.", time: "30 Mar 2026 17:08 IST" },
+        { title: "PQC remediation queued", body: `${assets.filter((asset) => !asset.pqcReady).length} assets added to the migration queue with server-specific rollout plans.`, time: "30 Mar 2026 16:41 IST" }
+      ];
+      document.getElementById("activityFeed").innerHTML = feed.map((item) => `<div class="feed-item"><strong>${item.title}</strong><div>${item.body}</div><small>${item.time}</small></div>`).join("");
+    }
+    function renderQuantumTimeline(assets) {
+      const sorted = [...assets].sort((a, b) => a.quantumClockYears - b.quantumClockYears).slice(0, 5);
+      document.getElementById("quantumTimeline").innerHTML = sorted.map((asset) => `<div class="timeline-item"><strong>${asset.quantumClockYears} years</strong><div><div>${asset.assetName}</div><div class="muted">${asset.trafficClass} sensitivity, ${asset.harvestWindowYears} year harvest window, ${asset.cipherSuite}</div></div></div>`).join("");
+    }
+    function renderPriorityQueue(assets) {
+      const queue = [...assets].map((asset) => {
+        const complexity = asset.serverType === "iis" ? 2.6 : asset.serverType === "apache" ? 2.2 : 1.6;
+        const tierScore = asset.riskTier === "Critical" ? 4 : asset.riskTier === "Legacy" ? 3 : asset.riskTier === "Standard" ? 2 : 1;
+        const priority = ((tierScore * asset.harvestWindowYears) / complexity).toFixed(1);
+        return { ...asset, priority };
+      }).sort((a, b) => Number(b.priority) - Number(a.priority)).slice(0, 5);
+      document.getElementById("priorityQueue").innerHTML = queue.map((asset, index) => `<div class="feed-item"><strong>#${index + 1} ${asset.assetName}</strong><div class="muted">${asset.serverType.toUpperCase()} | ${asset.riskTier} | Priority ${asset.priority}</div><small>${asset.trafficClass} sensitivity, ${asset.harvestWindowYears} year exposure</small></div>`).join("");
+    }
+    function getDiscoveryColumns(tab) {
+      return {
+        domains: ["Detection Date", "Domain Name", "Registration Date", "Registrar", "Company Name", "Workflow"],
+        ssl: ["Detection Date", "SSL SHA Fingerprint", "Valid From", "Common Name", "Company Name", "Certificate Authority", "Workflow"],
+        ip: ["Detection Date", "IP Address", "Ports", "Subnet", "ASN", "Netname", "Location", "Company", "Workflow"],
+        software: ["Detection Date", "Product", "Version", "Type", "Port", "Host", "Company Name", "Workflow"]
+      }[tab];
+    }
+    function renderDiscovery(assets) {
+      const data = buildDiscoveryRows(assets)[state.discoveryTab];
+      const filtered = data.filter((row) => {
+        const workflowMatch = state.workflow === "all" || row.workflow === state.workflow;
+        const searchMatch = !state.search || Object.values(row).some((value) => String(value).toLowerCase().includes(state.search.toLowerCase()));
+        return workflowMatch && searchMatch;
+      });
+      const columns = getDiscoveryColumns(state.discoveryTab);
+      const keyOrder = {
+        domains: ["detectionDate", "domainName", "registrationDate", "registrar", "companyName", "workflow"],
+        ssl: ["detectionDate", "fingerprint", "validFrom", "commonName", "companyName", "authority", "workflow"],
+        ip: ["detectionDate", "ipAddress", "ports", "subnet", "asn", "netname", "location", "company", "workflow"],
+        software: ["detectionDate", "product", "version", "type", "port", "host", "companyName", "workflow"]
+      }[state.discoveryTab];
+      document.getElementById("discoveryTable").innerHTML = `<thead><tr>${columns.map((column) => `<th>${column}</th>`).join("")}</tr></thead><tbody>${filtered.map((row) => `<tr>${keyOrder.map((key) => key === "workflow" ? `<td><span class="status-pill ${getStatusClassName(row[key])}">${row[key].replace("_", " ")}</span></td>` : `<td>${row[key]}</td>`).join("")}</tr>`).join("")}</tbody>`;
+      renderNetworkMap(assets);
+    }
+    function renderNetworkMap(assets) {
+      const map = document.getElementById("networkMap");
+      const svg = document.getElementById("networkSvg");
+      map.querySelectorAll(".node").forEach((node) => node.remove());
+      const positions = [{ x: 50, y: 50 }, { x: 23, y: 22 }, { x: 38, y: 16 }, { x: 72, y: 18 }, { x: 82, y: 34 }, { x: 80, y: 64 }, { x: 66, y: 80 }, { x: 36, y: 84 }, { x: 17, y: 62 }, { x: 50, y: 28 }, { x: 63, y: 42 }, { x: 30, y: 56 }, { x: 58, y: 68 }];
+      const selected = assets.slice(0, Math.min(12, assets.length));
+      svg.innerHTML = selected.map((asset, index) => {
+        const position = positions[index + 1];
+        return `<line x1="50" y1="50" x2="${position.x}" y2="${position.y}" stroke="${asset.shadowAsset ? colors.Critical : colors[asset.riskTier]}" stroke-width="${asset.shadowAsset ? 0.8 : 0.5}" stroke-dasharray="${asset.shadowAsset ? "3 2" : "0"}" opacity="0.55" />`;
+      }).join("");
+      positions.slice(0, selected.length + 1).forEach((position, index) => {
+        const node = document.createElement("div");
+        if (index === 0) {
+          node.className = "node core";
+          node.textContent = state.target;
+        } else {
+          const asset = selected[index - 1];
+          node.className = `node ${asset.shadowAsset ? "shadow" : asset.riskTier.toLowerCase()}`;
+          node.textContent = asset.assetName.split(".")[0];
+          node.title = `${asset.assetName} | ${asset.riskTier}${asset.shadowAsset ? " | Shadow asset" : ""}`;
+        }
+        node.style.left = `${position.x}%`;
+        node.style.top = `${position.y}%`;
+        map.appendChild(node);
+      });
+    }
+    function distribution(items, key) {
+      return items.reduce((acc, item) => { acc[item[key]] = (acc[item[key]] || 0) + 1; return acc; }, {});
+    }
+    function renderBars(containerId, items, palette) {
+      const total = Object.values(items).reduce((acc, value) => acc + value, 0);
+      document.getElementById(containerId).innerHTML = Object.entries(items).map(([label, value]) => `<div class="bar-row"><span>${label}</span><div class="bar"><span style="width:${percent(value, total)}%; background:${palette[label] || "linear-gradient(90deg, var(--accent), var(--accent-2))"};"></span></div><strong>${value}</strong></div>`).join("");
+    }
+    function renderInventory(assets) {
+      const summary = [["Total Assets", assets.length, "Across the scoped public-facing surface"], ["Public Web Apps", assets.filter((asset) => asset.type === "Public Web App").length, "Internet-facing banking portals"], ["APIs / Gateways", assets.filter((asset) => /API|Gateway|Proxy|Sandbox/.test(asset.type)).length, "Payments and integration edge"], ["High Risk Assets", assets.filter((asset) => ["Legacy", "Critical"].includes(asset.riskTier)).length, "Require accelerated migration"]];
+      document.getElementById("inventorySummary").innerHTML = summary.map(([label, value, foot]) => `<div class="panel kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div>`).join("");
+      renderBars("assetTypeBars", distribution(assets, "type"), {});
+      renderBars("riskBars", distribution(assets, "riskTier"), { Elite: colors.Elite, Standard: colors.Standard, Legacy: colors.Legacy, Critical: colors.Critical });
+      document.getElementById("expiryTimeline").innerHTML = [...assets].sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate)).slice(0, 6).map((asset) => `<div class="timeline-item"><strong>${asset.expiryDate}</strong><div>${asset.assetName}<div class="muted">${asset.ca} | ${asset.certStatus}</div></div></div>`).join("");
+      document.getElementById("inventoryTable").innerHTML = `<thead><tr><th>Asset Name</th><th>URL</th><th>IPv4</th><th>IPv6</th><th>Type</th><th>Owner</th><th>Risk Level</th><th>Certificate Status</th><th>Key Length</th><th>Quantum Clock</th><th>Last Scan</th></tr></thead><tbody>${assets.map((asset) => `<tr><td>${asset.assetName}</td><td>${asset.url}</td><td>${asset.ipv4}</td><td>${asset.ipv6}</td><td>${asset.type}</td><td>${asset.owner}</td><td><span class="risk-pill ${getRiskClassName(asset.riskTier)}">${asset.riskTier}</span></td><td>${asset.certStatus}</td><td>${asset.keyLength}</td><td>${asset.quantumClockYears} years</td><td>${asset.lastScan}</td></tr>`).join("")}</tbody>`;
+      document.getElementById("nameserverTable").innerHTML = `<thead><tr><th>Domain</th><th>Nameserver</th><th>TLS</th><th>Cipher</th><th>CA</th><th>Shadow</th></tr></thead><tbody>${assets.map((asset) => `<tr><td>${asset.assetName}</td><td>${asset.nameserver}</td><td>${asset.tlsVersion}</td><td>${asset.cipherSuite}</td><td>${asset.ca}</td><td>${asset.shadowAsset ? "Yes" : "No"}</td></tr>`).join("")}</tbody>`;
+      document.getElementById("geoTable").innerHTML = assets.slice(0, 6).map((asset) => `<div class="timeline-item"><strong>${asset.location}</strong><div>${asset.assetName}<div class="muted">${asset.ipv4} | ${asset.subnet}</div></div></div>`).join("");
+    }
+    function buildCbomEntries(assets) {
+      return assets.map((asset, index) => {
+        const mapping = rbiMap[asset.riskTier];
+        return { id: `cbom-${index + 1}`, asset: asset.assetName, application: asset.type, keyLength: asset.keyLength, cipherSuite: asset.cipherSuite, certificateAuthority: asset.ca, tlsVersion: asset.tlsVersion, quantumSafe: asset.pqcReady, rbiCircularRef: mapping.ref, complianceStatus: mapping.compliance, requiredAction: mapping.action };
+      });
+    }
+    function renderDonut(elementId, centerId, legendId, values, palette, label) {
+      const total = Object.values(values).reduce((acc, value) => acc + value, 0);
+      let start = 0;
+      const segments = Object.entries(values).map(([name, value]) => {
+        const angle = (value / total) * 360;
+        const color = palette[name] || "#68d8ff";
+        const segment = `${color} ${start}deg ${start + angle}deg`;
+        start += angle;
+        return segment;
+      });
+      document.getElementById(elementId).style.background = `conic-gradient(${segments.join(", ")})`;
+      document.getElementById(centerId).innerHTML = `<strong style="display:block; font-size: 28px;">${total}</strong><small class="muted">${label}</small>`;
+      document.getElementById(legendId).innerHTML = Object.entries(values).map(([name, value]) => `<div class="legend-item"><span class="swatch" style="background:${palette[name] || "#68d8ff"}"></span>${name} (${value})</div>`).join("");
+    }
+    function renderCbom(assets) {
+      const entries = buildCbomEntries(assets);
+      const weakCount = assets.filter((asset) => isWeakCipher(asset.cipherSuite) || asset.riskTier === "Critical").length;
+      const issues = assets.filter((asset) => asset.certStatus !== "Valid").length;
+      document.getElementById("cbomSummary").innerHTML = [["Total Applications", new Set(assets.map((asset) => asset.type)).size], ["Sites Surveyed", assets.length], ["Active Certificates", assets.filter((asset) => asset.certStatus === "Valid").length], ["Weak Cryptography", weakCount]].map(([label, value]) => `<div class="panel kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">CBOM live inventory signal</div></div>`).join("");
+      renderBars("keyLengthBars", distribution(assets, "keyLength"), {});
+      renderBars("caBars", distribution(assets, "ca"), {});
+      const protocols = distribution(assets.map((asset) => ({ protocol: asset.tlsVersion.includes("1.3") ? "TLS 1.3" : asset.tlsVersion.includes("1.2") ? "TLS 1.2" : asset.tlsVersion.includes("1.1") ? "TLS 1.1" : asset.tlsVersion.includes("1.0") ? "TLS 1.0" : "SSL 3.0" })), "protocol");
+      renderDonut("protocolDonut", "protocolCenter", "protocolLegend", protocols, { "TLS 1.3": colors.tls13, "TLS 1.2": colors.tls12, "TLS 1.1": colors.tls11, "TLS 1.0": colors.tls10, "SSL 3.0": colors.ssl3 }, "Protocols");
+      const cipherUsage = distribution(assets, "cipherSuite");
+      document.getElementById("cipherTable").innerHTML = `<thead><tr><th>Cipher Suite</th><th>Asset Count</th><th>Quantum Safety</th></tr></thead><tbody>${Object.entries(cipherUsage).map(([cipher, count]) => `<tr><td style="${isWeakCipher(cipher) ? "color: var(--critical); font-weight: 700;" : ""}">${cipher}</td><td>${count}</td><td>${isWeakCipher(cipher) ? "Unsafe" : "Stronger baseline"}</td></tr>`).join("")}</tbody>`;
+      document.getElementById("cbomAssetTable").innerHTML = `<thead><tr><th>Application</th><th>Key Length</th><th>Cipher Suite</th><th>Certificate Authority</th><th>RBI Ref</th><th>Status</th></tr></thead><tbody>${entries.map((entry) => `<tr><td>${entry.asset}</td><td>${entry.keyLength}</td><td style="${isWeakCipher(entry.cipherSuite) ? "color: var(--critical); font-weight: 700;" : ""}">${entry.cipherSuite}</td><td>${entry.certificateAuthority}</td><td>${entry.rbiCircularRef}</td><td>${entry.complianceStatus}</td></tr>`).join("")}</tbody>`;
+    }
+    function renderSelectedAsset(asset) {
+      if (!asset) return;
+      document.getElementById("assetDetailPanel").innerHTML = `<div class="timeline-item"><strong>Owner</strong><div>${asset.owner}</div></div><div class="timeline-item"><strong>Exposure</strong><div>${asset.harvestWindowYears} years harvest window, ${asset.trafficClass} sensitivity</div></div><div class="timeline-item"><strong>TLS Type</strong><div>${asset.tlsVersion} | ${asset.cipherSuite}</div></div><div class="timeline-item"><strong>Score</strong><div>${asset.cyberRating} / 1000</div></div><div class="timeline-item"><strong>Status</strong><div><span class="risk-pill ${getRiskClassName(asset.riskTier)}">${asset.riskTier}</span></div></div>`;
+    }
+    function renderPqc(assets) {
+      const counts = { Elite: assets.filter((asset) => asset.riskTier === "Elite").length, Standard: assets.filter((asset) => asset.riskTier === "Standard").length, Legacy: assets.filter((asset) => asset.riskTier === "Legacy").length, Critical: assets.filter((asset) => asset.riskTier === "Critical").length };
+      document.getElementById("pqcHeader").innerHTML = Object.entries(counts).map(([label, value]) => `<div class="panel kpi"><div class="kpi-label">${label} Apps</div><div class="kpi-value">${value}</div><div class="kpi-foot">${percent(value, assets.length)}% of scoped assets</div></div>`).join("");
+      renderBars("classificationBars", counts, { Elite: colors.Elite, Standard: colors.Standard, Legacy: colors.Legacy, Critical: colors.Critical });
+      renderDonut("pqcDonut", "pqcCenter", "pqcLegend", counts, { Elite: colors.Elite, Standard: colors.Standard, Legacy: colors.Legacy, Critical: colors.Critical }, "Classified");
+      document.getElementById("assetPicker").innerHTML = assets.map((asset) => `<option value="${asset.assetName}">${asset.assetName}</option>`).join("");
+      if (!state.selectedAsset || !assets.find((asset) => asset.assetName === state.selectedAsset)) state.selectedAsset = assets[0].assetName;
+      document.getElementById("assetPicker").value = state.selectedAsset;
+      renderSelectedAsset(assets.find((asset) => asset.assetName === state.selectedAsset));
+      document.getElementById("riskMatrix").innerHTML = [{ title: "High Risk", color: "var(--critical)", assets: assets.filter((asset) => ["Critical", "Legacy"].includes(asset.riskTier)) }, { title: "Medium Risk", color: "var(--legacy)", assets: assets.filter((asset) => asset.riskTier === "Standard") }, { title: "Safe or No Risk", color: "var(--elite)", assets: assets.filter((asset) => asset.riskTier === "Elite") }].map((bucket) => `<div class="risk-cell"><h4 style="color:${bucket.color};">${bucket.title}</h4><div class="kpi-value" style="font-size: 30px; margin-top: 10px;">${bucket.assets.length}</div><div class="muted">${bucket.assets.slice(0, 3).map((asset) => asset.assetName).join(", ") || "No assets in this bucket."}</div></div>`).join("");
+      const recs = ["Upgrade vulnerable services to TLS 1.3 and remove TLS 1.0 / 1.1 negotiation paths.", "Implement PQC-hybrid key exchange planning using X25519Kyber768 where infrastructure allows.", "Rotate certificates below 2048-bit immediately and standardize 3072/4096-bit issuance.", "Update cryptographic libraries on Apache, IIS, and mail edge hosts before the next audit cycle.", "Sequence migration by harvest-window urgency so long-exposed assets move first."];
+      document.getElementById("recommendations").innerHTML = recs.map((item, index) => `<div class="timeline-item"><strong>R${index + 1}</strong><div>${item}</div></div>`).join("");
+      document.getElementById("pqcTable").innerHTML = `<thead><tr><th>Asset Name</th><th>PQC Support</th><th>Owner</th><th>Exposure</th><th>TLS Type</th><th>Score</th><th>Status</th></tr></thead><tbody>${assets.map((asset) => `<tr><td>${asset.assetName} (${asset.ipv4})</td><td>${asset.pqcReady ? "Yes" : "No"}</td><td>${asset.owner}</td><td>${asset.harvestWindowYears} years</td><td>${asset.tlsVersion}</td><td>${asset.cyberRating}</td><td><span class="risk-pill ${getRiskClassName(asset.riskTier)}">${asset.riskTier}</span></td></tr>`).join("")}</tbody>`;
+    }
+    function renderRating(assets, metrics) {
+      document.getElementById("ratingScore").textContent = metrics.score;
+      document.getElementById("ratingTier").textContent = metrics.tier;
+      const ringDegrees = Math.max(10, Math.round((metrics.score / 1000) * 360));
+      document.getElementById("ratingRing").style.background = `radial-gradient(circle closest-side, rgba(7, 19, 31, 0.94) 68%, transparent 70%), conic-gradient(var(--accent) 0deg, var(--accent-2) ${ringDegrees}deg, rgba(255,255,255,0.08) ${ringDegrees}deg 360deg)`;
+      const breakdown = { "TLS Security": metrics.average.tls, "Cipher Strength": metrics.average.cipher, "Certificate Health": metrics.average.cert, "PQC Readiness": metrics.average.pqc, "Shadow Penalty": -metrics.penalties.shadow, "Harvest Penalty": -metrics.penalties.harvest };
+      const totalMagnitude = Object.values(breakdown).reduce((acc, value) => acc + Math.abs(value), 0);
+      document.getElementById("scoreBreakdown").innerHTML = Object.entries(breakdown).map(([label, value]) => `<div class="bar-row"><span>${label}</span><div class="bar"><span style="width:${Math.max(4, Math.round((Math.abs(value) / totalMagnitude) * 100))}%; background:${value >= 0 ? "linear-gradient(90deg, var(--accent), var(--accent-2))" : "linear-gradient(90deg, var(--critical), var(--legacy))"};"></span></div><strong>${value}</strong></div>`).join("");
+      document.getElementById("urlScoreTable").innerHTML = `<thead><tr><th>URL</th><th>PQC Score</th><th>Tier</th><th>Shadow Asset</th><th>Harvest Window</th></tr></thead><tbody>${assets.sort((a, b) => b.cyberRating - a.cyberRating).map((asset) => `<tr><td>${asset.url}</td><td>${asset.cyberRating}</td><td><span class="risk-pill ${getRiskClassName(asset.riskTier)}">${asset.riskTier}</span></td><td>${asset.shadowAsset ? asset.shadowStatus : "No"}</td><td>${asset.harvestWindowYears} years</td></tr>`).join("")}</tbody>`;
+    }
+    function executiveReport(assets, metrics) {
+      const topRisks = [...assets].sort((a, b) => {
+        const aScore = (a.riskTier === "Critical" ? 4 : a.riskTier === "Legacy" ? 3 : a.riskTier === "Standard" ? 2 : 1) + a.harvestWindowYears;
+        const bScore = (b.riskTier === "Critical" ? 4 : b.riskTier === "Legacy" ? 3 : b.riskTier === "Standard" ? 2 : 1) + b.harvestWindowYears;
+        return bScore - aScore;
+      }).slice(0, 5);
+      return ["CipherSense Executive Brief", `Scan target: ${state.target}`, `Enterprise cyber rating: ${metrics.score}/1000 (${metrics.tier})`, `Assets surveyed: ${assets.length}`, `Shadow assets: ${assets.filter((asset) => asset.shadowAsset).length}`, `PQC-ready assets: ${assets.filter((asset) => asset.pqcReady).length}`, "", "Top 5 risks in plain language:", ...topRisks.map((asset, index) => `${index + 1}. ${asset.assetName} uses ${asset.tlsVersion} with ${asset.cipherSuite}, creating a ${asset.riskTier.toLowerCase()}-tier exposure with ${asset.harvestWindowYears} years of decrypt-later risk.`), "", `RBI compliance summary: ${assets.filter((asset) => asset.riskTier === "Elite").length} compliant, ${assets.filter((asset) => asset.riskTier === "Standard").length} partially compliant, ${assets.filter((asset) => ["Legacy", "Critical"].includes(asset.riskTier)).length} require urgent action under RBI/2023-24/101.`, "Recommended board action: prioritize SWIFT, mail, and admin-path modernization; approve accelerated certificate rotation; close shadow assets discovered via CT logs.", "", "Generated by CipherSense."].join("\n");
+    }
+    function renderReporting(assets, metrics) {
+      document.getElementById("reportOutput").textContent = state.reportText;
+      const queue = state.scheduledReports.length ? state.scheduledReports : [{ type: "No scheduled reports", frequency: "-", datetime: "-", delivery: "-", sections: "-" }];
+      document.getElementById("scheduledTable").innerHTML = `<thead><tr><th>Report Type</th><th>Frequency</th><th>Schedule (IST)</th><th>Delivery</th><th>Sections</th></tr></thead><tbody>${queue.map((item) => `<tr><td>${item.type}</td><td>${item.frequency}</td><td>${item.datetime}</td><td>${item.delivery}</td><td>${Array.isArray(item.sections) ? item.sections.join(", ") : item.sections}</td></tr>`).join("")}</tbody>`;
+    }
+    function remediationTemplate(asset) {
+      const nistComment = "# NIST PQC reference: prepare hybrid key exchange transition aligned to FIPS 203-era migration planning.";
+      if (asset.serverType === "nginx" || asset.serverType === "openresty") return `# ${asset.assetName}\n# Server: ${asset.serverType}\n${nistComment}\nserver {\n    listen 443 ssl http2;\n    server_name ${asset.assetName};\n\n    ssl_protocols TLSv1.3;\n    ssl_prefer_server_ciphers off;\n    ssl_ciphers TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256;\n    ssl_conf_command Groups X25519:secp384r1:X25519Kyber768Draft00;\n    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;\n\n    ssl_certificate /etc/ssl/${asset.assetName}.crt;\n    ssl_certificate_key /etc/ssl/private/${asset.assetName}.key;\n}\n\n# Rollback\n# 1. Restore previous TLS cipher and protocol block from version control.\n# 2. Reload ${asset.serverType} with validated backup config.\n# 3. Re-test banking flows and certificate chain before reopening traffic.`;
+      if (asset.serverType === "apache") return `# ${asset.assetName}\n# Server: Apache\n${nistComment}\n<VirtualHost *:443>\n    ServerName ${asset.assetName}\n    SSLProtocol -all +TLSv1.3\n    SSLCipherSuite TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256\n    SSLOpenSSLConfCmd Groups X25519:secp384r1:X25519Kyber768Draft00\n    Header always set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"\n    SSLCertificateFile /etc/pki/tls/certs/${asset.assetName}.crt\n    SSLCertificateKeyFile /etc/pki/tls/private/${asset.assetName}.key\n</VirtualHost>\n\n# Rollback\n# 1. Re-enable prior TLS module settings from the last known good conf.\n# 2. Restart Apache in maintenance mode.\n# 3. Validate SWIFT/API connectivity and log integrity before return to service.`;
+      return `# ${asset.assetName}\n# Server: Microsoft IIS\n${nistComment}\nSet-TlsCipherSuiteOrder -Name @(\n  "TLS_AES_256_GCM_SHA384",\n  "TLS_CHACHA20_POLY1305_SHA256",\n  "TLS_AES_128_GCM_SHA256"\n)\n# Disable legacy protocols in registry-backed SCHANNEL policy\n# Enable TLS 1.3 where OS support is available\n# Plan PQC-hybrid fronting at the reverse-proxy / ADC layer using X25519Kyber768\n\n# Rollback\n# 1. Restore previous cipher suite order export.\n# 2. Re-enable legacy compatibility only for the approved exception window.\n# 3. Confirm identity and payment journeys before production sign-off.`;
+    }
+    function renderRemediation(assets) {
+      const vulnerable = assets.filter((asset) => !asset.pqcReady);
+      document.getElementById("remediationPicker").innerHTML = vulnerable.map((asset) => `<option value="${asset.assetName}">${asset.assetName}</option>`).join("");
+      if (!state.selectedRemediation || !vulnerable.find((asset) => asset.assetName === state.selectedRemediation)) state.selectedRemediation = vulnerable[0]?.assetName || "";
+      document.getElementById("remediationPicker").value = state.selectedRemediation;
+      const asset = vulnerable.find((item) => item.assetName === state.selectedRemediation);
+      document.getElementById("remediationMeta").innerHTML = asset ? `<div class="timeline-item"><strong>Server</strong><div>${asset.serverType.toUpperCase()}</div></div><div class="timeline-item"><strong>Risk</strong><div>${asset.riskTier} | ${asset.cyberRating}/1000</div></div><div class="timeline-item"><strong>Exposure</strong><div>${asset.harvestWindowYears} years, ${asset.trafficClass} sensitivity, ${asset.knownVulns} known exploited weaknesses mapped.</div></div><div class="timeline-item"><strong>Approval Gate</strong><div>SecOps approval required via WhatsApp or email before deployment.</div></div>` : `<div class="muted">No vulnerable assets in the current scope.</div>`;
+    }
+    function downloadText(filename, content, type = "text/plain") {
+      const blob = new Blob([content], { type });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+    function toCsv(rows) {
+      if (!rows.length) return "";
+      const headers = Object.keys(rows[0]);
+      const escape = (value) => `"${String(value).replace(/"/g, '""')}"`;
+      return [headers.join(","), ...rows.map((row) => headers.map((header) => escape(row[header])).join(","))].join("\n");
+    }
+    function cbomJson(assets) {
+      return JSON.stringify({ bomFormat: "CycloneDX", specVersion: "1.6", version: 1, metadata: { component: { type: "platform", name: "CipherSense", version: "1.0.0" }, properties: [{ name: "scanTarget", value: state.target }, { name: "generatedAt", value: new Date().toISOString() }] }, components: buildCbomEntries(assets) }, null, 2);
+    }
+    function cbomXml(assets) {
+      const components = buildCbomEntries(assets).map((entry) => `\n  <component type="service">\n    <name>${entry.asset}</name>\n    <version>${entry.tlsVersion}</version>\n    <property name="cipherSuite">${entry.cipherSuite}</property>\n    <property name="keyLength">${entry.keyLength}</property>\n    <property name="certificateAuthority">${entry.certificateAuthority}</property>\n    <property name="rbiCircularRef">${entry.rbiCircularRef}</property>\n    <property name="complianceStatus">${entry.complianceStatus}</property>\n  </component>`).join("");
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">\n  <metadata>\n    <component type="platform">\n      <name>CipherSense</name>\n      <version>1.0.0</version>\n    </component>\n  </metadata>\n  <components>${components}\n  </components>\n</bom>`;
+    }
+    function ensureModuleSectionOrder() {
+      const main = document.querySelector("main.content");
+      const inventory = document.getElementById("inventory");
+      const discovery = document.getElementById("discovery");
+      if (!main || !inventory || !discovery) return;
+      const inventoryAfterDiscovery = Boolean(discovery.compareDocumentPosition(inventory) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (inventoryAfterDiscovery) {
+        main.insertBefore(inventory, discovery);
+      }
+    }
+    function rerender() {
+      const scenario = getCurrentScenario();
+      state.currentData = scopeAssetsForProfile(scenario.assets, state.activeQuickProfile);
+      const scenarioMetricsMeta = state.activeQuickProfile === "banking"
+        ? scenario
+        : { ...scenario, enterpriseScore: null, enterpriseTier: "" };
+      const metrics = buildEnterpriseMetrics(state.currentData, scenarioMetricsMeta);
+      renderHero(state.currentData, metrics); renderFeed(state.currentData, scenario); renderQuantumTimeline(state.currentData); renderPriorityQueue(state.currentData);
+      renderInventory(state.currentData); renderDiscovery(state.currentData); renderCbom(state.currentData); renderPqc(state.currentData); renderRating(state.currentData, metrics); renderReporting(state.currentData, metrics); renderRemediation(state.currentData); renderSelectedAsset(state.currentData.find((asset) => asset.assetName === state.selectedAsset));
+    }
+    async function performScan() {
+      const targetInput = document.getElementById("targetInput");
+      const target = normalizeTargetInput(targetInput?.value);
+      if (targetInput) targetInput.value = target;
+      state.target = target;
+      updateQuickTargetMappings(target);
+      const dateFix = normalizeScanDateInputs();
+      state.validationMode = document.getElementById("validationMode")?.value || "fast";
+      const strictCandidateLimit = 1;
+      const strictTimeoutMs = state.activeQuickProfile === "banking" ? 70000 : 22000;
+      const fastCandidateLimit = state.activeQuickProfile === "banking" ? 2 : 1;
+      const modeConfig = state.validationMode === "strict"
+        ? { includeCt: true, includeLinks: true, includePassive: true, includeAiDiscovery: true, discoveryDepth: 2, maxSubdomains: 30, requestTimeoutMs: strictTimeoutMs, candidateLimit: strictCandidateLimit }
+        : state.validationMode === "balanced"
+        ? { includeCt: false, includeLinks: false, includePassive: false, includeAiDiscovery: false, discoveryDepth: 1, maxSubdomains: 16, requestTimeoutMs: 14000, candidateLimit: 2 }
+        : { includeCt: false, includeLinks: false, includePassive: false, includeAiDiscovery: false, discoveryDepth: 1, maxSubdomains: 10, requestTimeoutMs: 8000, candidateLimit: fastCandidateLimit };
+      document.querySelectorAll("#quickTargets .chip").forEach((chip) => chip.classList.toggle("active", chip.dataset.profile === state.activeQuickProfile));
+      const statuses = ["Initializing distributed scan scheduler...", "Querying certificate transparency history...", "Fingerprinting exposed TLS services...", "Correlating shadow assets with internal inventory...", "Computing harvest windows and enterprise cyber rating..."];
+      const strictHint = state.validationMode === "strict" ? " Strict validation may take up to ~70 seconds on live targets." : "";
+      let step = 0;
+      state.progress = 0;
+      document.getElementById("scanProgress").style.width = "0%";
+      document.getElementById("scanStatus").textContent = `${statuses[0]}${dateFix.corrected ? " Corrected invalid date input values." : ""}${strictHint}`;
+
+      const timer = setInterval(() => {
+        state.progress += 20;
+        step += 1;
+        document.getElementById("scanProgress").style.width = `${state.progress}%`;
+        document.getElementById("scanStatus").textContent = statuses[Math.min(step, statuses.length - 1)];
+      }, 340);
+
+      try {
+        const requestScan = async (scanTarget, config, forcedMode = null) => apiRequest("/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target: scanTarget,
+            start_date: state.startDate,
+            end_date: state.endDate,
+            include_ct_logs: config.includeCt,
+            include_link_discovery: config.includeLinks,
+            include_passive_intel: config.includePassive,
+            include_ai_discovery: config.includeAiDiscovery,
+            discovery_depth: config.discoveryDepth,
+            max_subdomains: config.maxSubdomains,
+            internal_inventory: [],
+            use_ai_validation: true,
+            validation_mode: forcedMode || state.validationMode
+          })
+        }, config.requestTimeoutMs, false);
+
+        const scanCandidates = buildScanCandidates(state.target, state.activeQuickProfile).slice(0, modeConfig.candidateLimit);
+        let result = null;
+        let successfulTarget = "";
+        let rescueUsed = false;
+        let validationFallbackUsed = "";
+        let lastError = "No assets discovered.";
+        const isAcceptable = (payload) => {
+          const profileAssetCount = payload?.assets?.length
+            ? payload.assets.filter((asset) => assetMatchesProfile(asset.assetName, state.activeQuickProfile)).length
+            : 0;
+          return Boolean(payload?.assets?.length && (state.activeQuickProfile === "banking" || profileAssetCount > 0));
+        };
+        for (const candidate of scanCandidates) {
+          try {
+            const primary = await requestScan(candidate, modeConfig);
+            if (isAcceptable(primary)) {
+              result = primary;
+              successfulTarget = candidate;
+              break;
+            }
+            if (primary?.error) {
+              lastError = primary.error;
+            }
+
+            if (state.validationMode === "strict") {
+              const strictFallback = {
+                includeCt: false,
+                includeLinks: true,
+                includePassive: false,
+                includeAiDiscovery: false,
+                discoveryDepth: 1,
+                maxSubdomains: 14,
+                requestTimeoutMs: 9000
+              };
+              const strictRetry = await requestScan(candidate, strictFallback, "strict");
+              if (isAcceptable(strictRetry)) {
+                result = strictRetry;
+                successfulTarget = candidate;
+                validationFallbackUsed = "strict-lite";
+                break;
+              }
+              if (strictRetry?.error) {
+                lastError = strictRetry.error;
+              }
+            } else if (state.validationMode === "balanced") {
+              const fastFallback = {
+                includeCt: false,
+                includeLinks: true,
+                includePassive: false,
+                includeAiDiscovery: false,
+                discoveryDepth: 1,
+                maxSubdomains: 20,
+                requestTimeoutMs: 9000
+              };
+              const quick = await requestScan(candidate, fastFallback, "fast");
+              if (isAcceptable(quick)) {
+                result = quick;
+                successfulTarget = candidate;
+                validationFallbackUsed = "fast";
+                break;
+              }
+              if (quick?.error) {
+                lastError = quick.error;
+              }
+            }
+          } catch (error) {
+            if (error?.message) lastError = error.message;
+          }
+        }
+        if (!result && state.validationMode === "fast" && state.activeQuickProfile !== "banking") {
+          throw new Error(lastError || "No reachable TLS assets found for target.");
+        }
+        if (!result) {
+          const strictRescue = {
+            includeCt: false,
+            includeLinks: true,
+            includePassive: false,
+            includeAiDiscovery: false,
+            discoveryDepth: 1,
+            maxSubdomains: 14,
+            requestTimeoutMs: 9000
+          };
+          const fastRescue = {
+            includeCt: false,
+            includeLinks: true,
+            includePassive: false,
+            includeAiDiscovery: false,
+            discoveryDepth: 1,
+            maxSubdomains: 24,
+            requestTimeoutMs: 12000
+          };
+          const rescueConfig = state.validationMode === "strict" ? strictRescue : fastRescue;
+          const rescueMode = state.validationMode === "strict" ? "strict" : "fast";
+          const rescueCandidates = buildRescueCandidates(state.target, state.activeQuickProfile, scanCandidates).slice(0, state.validationMode === "strict" ? 1 : 3);
+          for (const candidate of rescueCandidates) {
+            try {
+              const rescueResult = await requestScan(candidate, rescueConfig, rescueMode);
+              if (isAcceptable(rescueResult)) {
+                result = rescueResult;
+                successfulTarget = candidate;
+                rescueUsed = true;
+                break;
+              }
+              if (rescueResult?.error) {
+                lastError = rescueResult.error;
+              }
+            } catch (rescueError) {
+              if (rescueError?.message) lastError = rescueError.message;
+            }
+          }
+        }
+        if (!result) {
+          throw new Error(lastError);
+        }
+        const switchedTarget = successfulTarget && successfulTarget !== state.target;
+        if (switchedTarget) {
+          state.target = successfulTarget;
+          if (targetInput) targetInput.value = successfulTarget;
+        }
+        state.liveScenario = result;
+        state.progress = 100;
+        document.getElementById("scanProgress").style.width = "100%";
+        const confidence = result.summary?.averageConfidence;
+        const linkHosts = result.summary?.discoveredLinkHosts;
+        const sourceCoverage = result.summary?.sourceCoverage || {};
+        const normalizedResultAssets = (result.assets || []).map(normalizeAssetForUi);
+        const profileAssets = scopeAssetsForProfile(normalizedResultAssets, state.activeQuickProfile);
+        const profileMetricsMeta = state.activeQuickProfile === "banking"
+          ? { enterpriseScore: result.enterpriseScore, enterpriseTier: result.enterpriseTier }
+          : { enterpriseScore: null, enterpriseTier: "" };
+        const profileMetrics = buildEnterpriseMetrics(profileAssets, profileMetricsMeta);
+        const linkText = typeof linkHosts === "number" ? ` Link hosts discovered: ${linkHosts}.` : "";
+        const sourceText = sourceCoverage && Object.keys(sourceCoverage).length
+          ? ` Sources -> DNS ${sourceCoverage.dnsBruteforce || 0}, CT ${sourceCoverage.ctLogs || 0}, Passive ${sourceCoverage.passiveIntel || 0}, AI ${sourceCoverage.aiDiscovery || 0}.`
+          : "";
+        const confidenceText = typeof confidence === "number" ? ` AI confidence ${confidence}% (${result.summary?.validationMode || state.validationMode}).` : "";
+        const retryNote = switchedTarget ? ` Profile host unavailable; scanned ${state.target} instead.` : "";
+        const rescueNote = rescueUsed ? " Auto-retry rescue mode engaged." : "";
+        const validationNote = validationFallbackUsed ? ` Validation fallback used: ${validationFallbackUsed}.` : "";
+        const profileNote = state.activeQuickProfile !== "banking" ? ` ${state.activeQuickProfile.toUpperCase()} profile active.` : "";
+        document.getElementById("scanStatus").textContent = `Live scan completed for ${state.target}. Real assets discovered: ${result.assets.length}.${linkText}${sourceText} Profile score ${profileMetrics.score} (${profileMetrics.tier}).${confidenceText}${retryNote}${rescueNote}${validationNote}${profileNote}`;
+        updateQuickTargetMappings(state.target);
+        document.querySelectorAll("#quickTargets .chip").forEach((chip) => chip.classList.toggle("active", chip.dataset.profile === state.activeQuickProfile));
+        rerender();
+      } catch (error) {
+        state.liveScenario = null;
+        state.target = resolveScenarioFallback(target, state.activeQuickProfile);
+        updateQuickTargetMappings(state.target);
+        const errorMessage = String(error?.message || "Unknown scan error");
+        const timeoutHit = /timed out/i.test(errorMessage);
+        const noReachableAssets = /no reachable tls assets found for target/i.test(errorMessage);
+        const backendUnreachable = /backend_unreachable|failed to fetch|networkerror|connection refused|503/i.test(errorMessage.toLowerCase());
+        if (timeoutHit) {
+          setBackendBadge(true, "Backend status: Busy (scan timeout)");
+          const helperMsg = document.getElementById("helperMsg");
+          if (helperMsg) {
+            helperMsg.textContent = "Strict scan is heavy. Try Fast Scan for demo-speed results.";
+          }
+        } else if (noReachableAssets) {
+          setBackendBadge(true, "Backend status: Connected");
+          const helperMsg = document.getElementById("helperMsg");
+          if (helperMsg) {
+            helperMsg.textContent = "Backend is healthy. The selected target did not expose reachable TLS hosts in this run.";
+          }
+        } else if (backendUnreachable) {
+          setBackendBadge(false, "Backend status: Not reachable");
+        } else {
+          await checkBackendHealth();
+        }
+        const fileModeHint = window.location.protocol === "file:"
+          ? " You opened this with file://. Run via npm run dev and open http://127.0.0.1:5173 for live backend access."
+          : "";
+        if (noReachableAssets) {
+          document.getElementById("scanStatus").textContent = `Scan completed but target has no reachable TLS assets (${errorMessage}). Switched to built-in demo dataset so presentation continues. Try target root domain or Banking profile.${fileModeHint}`;
+        } else {
+          document.getElementById("scanStatus").textContent = `Live backend scan unavailable (${errorMessage}). Switched to built-in demo dataset so presentation continues. If backend is running, try Fast Scan and run again.${fileModeHint}`;
+        }
+        rerender();
+      } finally {
+        clearInterval(timer);
+      }
+    }
+    function setActiveNav() {
+      const sections = [...document.querySelectorAll(".content section[id]")];
+      const navLinks = [...document.querySelectorAll(".nav-item")];
+      const current = [...sections].reverse().find((section) => window.scrollY + 160 >= section.offsetTop) || sections[0];
+      navLinks.forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${current.id}`));
+    }
+    function applySidebarState() {
+      document.body.classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
+      const button = document.getElementById("sidebarToggle");
+      if (!button) return;
+      button.textContent = state.sidebarCollapsed ? "Expand Menu" : "Collapse Menu";
+      button.setAttribute("aria-expanded", state.sidebarCollapsed ? "false" : "true");
+    }
+    function applyJuryModeState() {
+      document.body.classList.toggle("jury-mode", state.juryMode);
+      const button = document.getElementById("juryModeToggle");
+      if (!button) return;
+      button.classList.toggle("active", state.juryMode);
+      button.textContent = state.juryMode ? "Jury Mode: On" : "Jury Mode: Off";
+      button.setAttribute("aria-pressed", state.juryMode ? "true" : "false");
+    }
+    function triggerScanOnEnter(event) {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      performScan();
+    }
+    function resetDateValidationVisual() {
+      document.getElementById("startDate")?.classList.remove("invalid-date");
+      document.getElementById("endDate")?.classList.remove("invalid-date");
+    }
+    document.getElementById("scanButton").addEventListener("click", performScan);
+    document.getElementById("targetInput").addEventListener("input", (event) => {
+      updateQuickTargetMappings(event.target.value);
+    });
+    document.getElementById("targetInput").addEventListener("keydown", triggerScanOnEnter);
+    document.getElementById("startDate").addEventListener("keydown", triggerScanOnEnter);
+    document.getElementById("endDate").addEventListener("keydown", triggerScanOnEnter);
+    document.getElementById("startDate").addEventListener("change", () => {
+      normalizeScanDateInputs();
+      resetDateValidationVisual();
+    });
+    document.getElementById("endDate").addEventListener("change", () => {
+      normalizeScanDateInputs();
+      resetDateValidationVisual();
+    });
+    document.getElementById("validationMode").addEventListener("change", (event) => {
+      state.validationMode = event.target.value || "balanced";
+    });
+    document.getElementById("sidebarToggle").addEventListener("click", () => {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      localStorage.setItem("ciphersense-sidebar-collapsed", state.sidebarCollapsed ? "1" : "0");
+      applySidebarState();
+    });
+    document.getElementById("juryModeToggle").addEventListener("click", () => {
+      state.juryMode = !state.juryMode;
+      localStorage.setItem("ciphersense-jury-mode", state.juryMode ? "1" : "0");
+      applyJuryModeState();
+    });
+    document.getElementById("saveBackendUrl").addEventListener("click", () => {
+      const input = document.getElementById("backendUrlInput");
+      const normalized = normalizeBackendUrl(input ? input.value : "");
+      if (normalized) {
+        state.backendUrl = normalized;
+        localStorage.setItem("ciphersense-backend-url", normalized);
+      } else {
+        state.backendUrl = "";
+        localStorage.removeItem("ciphersense-backend-url");
+      }
+      updateBackendUrlDisplay();
+      checkBackendHealth();
+    });
+    document.getElementById("backendUrlInput").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      document.getElementById("saveBackendUrl").click();
+    });
+    document.getElementById("checkBackendButton").addEventListener("click", async () => {
+      setBackendBadge(false, "Backend status: Checking...");
+      await checkBackendHealth();
+      const statusEl = document.getElementById("scanStatus");
+      if (state.backendHealthy && statusEl) {
+        statusEl.textContent = "Backend connected. You can run full live scans now.";
+      }
+    });
+    document.getElementById("copyBackendCmd").addEventListener("click", async () => {
+      try {
+        await copyText("npm run backend");
+        document.getElementById("helperMsg").textContent = "Copied: npm run backend";
+      } catch (error) {
+        document.getElementById("helperMsg").textContent = "Could not copy automatically. Command: npm run backend";
+      }
+    });
+    document.getElementById("copyFrontendCmd").addEventListener("click", async () => {
+      try {
+        await copyText("npm run dev");
+        document.getElementById("helperMsg").textContent = "Copied: npm run dev";
+      } catch (error) {
+        document.getElementById("helperMsg").textContent = "Could not copy automatically. Command: npm run dev";
+      }
+    });
+    document.getElementById("discoverySearch").addEventListener("input", (event) => { state.search = event.target.value; renderDiscovery(state.currentData); });
+    document.getElementById("assetPicker").addEventListener("change", (event) => { state.selectedAsset = event.target.value; renderSelectedAsset(state.currentData.find((asset) => asset.assetName === state.selectedAsset)); });
+    document.getElementById("remediationPicker").addEventListener("change", (event) => { state.selectedRemediation = event.target.value; renderRemediation(state.currentData); });
+    document.getElementById("generateConfig").addEventListener("click", async () => {
+      const asset = state.currentData.find((item) => item.assetName === state.selectedRemediation);
+      if (!asset) return;
+      document.getElementById("configOutput").textContent = "Generating AI-assisted remediation...";
+      try {
+        const result = await apiRequest("/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ asset, mode: "remediation" })
+        });
+        const aiText = result.text ? `\n\n# AI Recommendations\n${result.text}` : "";
+        document.getElementById("configOutput").textContent = `${remediationTemplate(asset)}${aiText}`;
+      } catch (error) {
+        document.getElementById("configOutput").textContent = `${remediationTemplate(asset)}\n\n# AI unavailable\nUsing deterministic remediation template. (${error.message})`;
+      }
+    });
+    document.getElementById("approveConfig").addEventListener("click", async () => {
+      const asset = state.currentData.find((item) => item.assetName === state.selectedRemediation);
+      if (!asset) return;
+      let aiExec = "";
+      try {
+        const result = await apiRequest("/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ asset, mode: "executive" })
+        });
+        aiExec = result.text || "";
+      } catch (error) {
+        aiExec = "";
+      }
+      document.getElementById("configOutput").textContent = `${remediationTemplate(asset)}\n\nApproval request queued for ${asset.assetName}\nChannel: WhatsApp + Email\nOwner: ${asset.owner}\nRisk Tier: ${asset.riskTier}\nRollback included: Yes${aiExec ? `\n\nExecutive AI Note: ${aiExec}` : ""}`;
+    });
+    document.getElementById("generateExecutive").addEventListener("click", () => {
+      const metrics = buildEnterpriseMetrics(state.currentData);
+      state.reportText = executiveReport(state.currentData, metrics);
+      renderReporting(state.currentData, metrics);
+    });
+    document.getElementById("printExecutive").addEventListener("click", () => {
+      const metrics = buildEnterpriseMetrics(state.currentData);
+      const report = executiveReport(state.currentData, metrics).replace(/\n/g, "<br>");
+      const win = window.open("", "_blank");
+      if (!win) return;
+      win.document.write(`<html><head><title>CipherSense Executive Brief</title><style>body{font-family:Segoe UI,sans-serif;padding:32px;line-height:1.6;color:#0d1b2a}h1{font-family:Cambria,serif}</style></head><body><h1>CipherSense Executive Brief</h1><div>${report}</div></body></html>`);
+      win.document.close(); win.focus(); win.print();
+    });
+    document.getElementById("scheduleReport").addEventListener("click", () => {
+      const sections = [...document.querySelectorAll('#reporting .scheduled-section:checked')].map((input) => input.value);
+      state.scheduledReports.unshift({ type: document.getElementById("scheduledType").value, frequency: document.getElementById("scheduledFrequency").value, datetime: document.getElementById("scheduledDatetime").value.replace("T", " "), delivery: document.getElementById("scheduledDelivery").value, sections });
+      localStorage.setItem("ciphersense-scheduled-reports", JSON.stringify(state.scheduledReports));
+      const metrics = buildEnterpriseMetrics(state.currentData);
+      state.reportText = `Scheduled report saved.\nType: ${state.scheduledReports[0].type}\nFrequency: ${state.scheduledReports[0].frequency}\nDelivery: ${state.scheduledReports[0].delivery}\nCoverage: ${sections.join(", ")}\nCurrent enterprise score at schedule time: ${metrics.score}/1000.`;
+      renderReporting(state.currentData, metrics);
+    });
+    document.getElementById("generateOnDemand").addEventListener("click", () => {
+      const type = document.getElementById("ondemandType").value;
+      const delivery = document.getElementById("ondemandDelivery").value;
+      const format = document.getElementById("ondemandFormat").value;
+      const includeCharts = document.getElementById("includeCharts").checked ? "Yes" : "No";
+      const protectedReport = document.getElementById("passwordProtect").checked ? "Yes" : "No";
+      const metrics = buildEnterpriseMetrics(state.currentData);
+      state.reportText = `On-demand report generated.\nType: ${type}\nDelivery: ${delivery}\nFormat: ${format}\nInclude Charts: ${includeCharts}\nPassword Protect: ${protectedReport}\nRBI Auto-Mapping: Active\nEnterprise Score: ${metrics.score}/1000 (${metrics.tier})`;
+      if (format === "CSV") downloadText("ciphersense-report.csv", toCsv(state.currentData.map((asset) => ({ assetName: asset.assetName, url: asset.url, riskTier: asset.riskTier, cyberRating: asset.cyberRating, tlsVersion: asset.tlsVersion, cipherSuite: asset.cipherSuite, harvestWindowYears: asset.harvestWindowYears }))), "text/csv");
+      renderReporting(state.currentData, metrics);
+    });
+    document.getElementById("exportDiscovery").addEventListener("click", () => downloadText(`ciphersense-${state.discoveryTab}.csv`, toCsv(buildDiscoveryRows(state.currentData)[state.discoveryTab]), "text/csv"));
+    document.getElementById("exportCbomJson").addEventListener("click", () => {
+      window.open((state.backendUrl || "http://127.0.0.1:8000") + "/api/cbom/export/json", "_blank");
+    });
+    document.getElementById("exportCbomXml").addEventListener("click", () => {
+      window.open((state.backendUrl || "http://127.0.0.1:8000") + "/api/cbom/export/xml", "_blank");
+    });
+    document.querySelectorAll("#discoveryTabs .chip").forEach((chip) => chip.addEventListener("click", () => {
+      state.discoveryTab = chip.dataset.discoveryTab;
+      document.querySelectorAll("#discoveryTabs .chip").forEach((item) => item.classList.toggle("active", item === chip));
+      renderDiscovery(state.currentData);
+    }));
+    document.querySelectorAll("#workflowFilters .chip").forEach((chip) => chip.addEventListener("click", () => {
+      state.workflow = chip.dataset.workflow;
+      document.querySelectorAll("#workflowFilters .chip").forEach((item) => item.classList.toggle("active", item === chip));
+      renderDiscovery(state.currentData);
+    }));
+    document.querySelectorAll("#quickTargets .chip").forEach((chip) => chip.addEventListener("click", () => {
+      state.activeQuickProfile = chip.dataset.profile || "banking";
+      document.getElementById("targetInput").value = chip.dataset.target;
+      document.querySelectorAll("#quickTargets .chip").forEach((item) => item.classList.toggle("active", item === chip));
+      performScan();
+    }));
+    window.addEventListener("scroll", setActiveNav);
+    document.getElementById("validationMode").value = state.validationMode;
+    document.getElementById("startDate").value = state.startDate;
+    document.getElementById("endDate").value = state.endDate;
+    updateBackendUrlDisplay();
+    updateQuickTargetMappings(state.target);
+    normalizeScanDateInputs();
+    ensureModuleSectionOrder();
+    applySidebarState();
+    applyJuryModeState();
+    checkBackendHealth();
+    renderModuleGuide();
+    rerender();
+  </script>
+</body>
+</html>

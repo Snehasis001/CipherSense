@@ -1,0 +1,199 @@
+PAGES: 10
+
+===== PAGE 1 =====
+CipherSense: Quantum-Safe 
+Cryptographic
+Scanner & Intelligence Platform
+(Post-Quantum Cryptography Scanner for Public-Facing Banking Infrastructure)
+Spammers
+Snehasis Bar : Team Leader, Research, Front-End, AI Tools (9051724155)
+Bikram Das : Front-End, Back-End, Cybersecurity (7585055616)
+Pallab Dey : DBMS, PPT Presentation (8972917957)
+1
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 2 =====
+Problem Statement
+✓ Why does this problem exist?
+Banks today use RSA, ECC, and AES — algorithms that quantum computers will break. Nation-states are already 
+conducting 'Harvest Now, Decrypt Later' (HNDL) attacks: recording encrypted banking traffic today to decrypt once 
+quantum computers arrive. No tool exists for Indian PSBs to measure and map this exposure across their full public-
+facing infrastructure.
+✓ Who is affected by it?
+● PNB, SBI, Bank of Baroda, and all 12 Public Sector Banks with public-facing infrastructure
+● Payment gateways and transaction APIs secured with quantum-vulnerable RSA and ECC algorithms
+● VPN gateways and SWIFT connections transmitting sensitive inter-bank communications
+● Millions of customers whose financial data and PII are encrypted with breakable algorithms right now
+● Regulatory bodies and CISOs who lack visibility into how much encrypted traffic is already harvestable
+✓ What are the consequences if it remains unresolved?
+By 2030–2031, encrypted traffic harvested today becomes fully readable. Customer PII, SWIFT messages, loan data, 
+and government transactions could be exposed. Banks face regulatory non-compliance under RBI cybersecurity 
+circulars, reputational collapse, and national financial security risks.
+2
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 3 =====
+Proposed Idea
+✓ What is the idea?
+CipherSense is a 6-module quantum readiness platform: Asset Discovery, Asset Inventory, Cryptographic Bill of 
+Materials (CBOM), PQC Posture Analysis, Cyber Rating (0–1000 score), and Automated Reporting — purpose-built for 
+Indian banking infrastructure.
+✓ How does it address the problem?
+● Scans all public-facing domains, APIs, VPNs, and SSL endpoints automatically
+● Classifies every discovered asset by quantum risk level (Elite / Standard / Legacy / Critical)
+● Generates a CycloneDX-format Cryptographic Bill of Materials (CBOM) for full crypto dependency visibility
+● Assigns a transparent Cyber Rating (0–1000) with tier breakdown per asset
+● Auto-maps all findings to RBI cybersecurity circular references for instant compliance reporting
+✓ Why is it innovative or unique?
+Three features no existing tool offers: (1) Shadow Asset Detection — discovers assets unknown to the bank's own 
+inventory via certificate transparency logs. (2) Quantum Clock™ — shows exact estimated years until each vulnerable 
+asset becomes decryptable. (3) HNDL Exposure Calculator — calculates how many years of historical encrypted traffic 
+is already at risk of future decryption.
+3
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 4 =====
+Technical Implementation
+✓ Tools, Technologies & Frameworks
+Scanner: Python 3.11, SSLyze, Nmap, Scapy (passive capture), crt.sh CT Logs API
+AI & Intel: Claude / GPT-4o API, CISA KEV Feed, Shodan API, NIST PQC Algorithm Database
+Backend: FastAPI (Python), PostgreSQL, CycloneDX Library, python-oscal, GitHub API
+Frontend: React, Tailwind CSS, D3.js (graph visualization), WhatsApp Business API
+✓ Architecture Diagram & Dataflow
+Public internet scan (Nmap/SSLyze) → Asset Discovery Engine → CBOM Generator (CycloneDX) → AI Risk Scoring → 
+Dashboard & Reporting
+Passive CT log monitoring runs continuously in background. Alerts trigger via WhatsApp/Email on cipher drift detection.
+Asset
+Discovery → CBOM
+Generation → AI Risk
+Scoring → PQC Posture
+& Rating → Reports &
+Alerts
+✓ Key Features
+Shadow Asset Detection  |  Quantum Clock™ Countdown  |  HNDL Exposure Calculator  |  CycloneDX CBOM Export  |  RBI 
+Circular Auto-Mapping  |  AI Auto-Remediation PRs
+4
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 5 =====
+Impact and Benefits
+• Impact: How will the solution improve cybersecurity?
+CipherSense directly reduces the quantum attack surface of PNB and all PSBs by providing complete visibility into every 
+cryptographic weakness — including assets the bank doesn't know it has. By quantifying the 'Harvest Window', it 
+converts an abstract future threat into a present, measurable risk that security teams and boards can act on today.
+• Benefits
+✓ Who will benefit?
+PNB & all 12 Public Sector Banks — complete quantum audit at a fraction of commercial tool cost. RBI & Regulators 
+— standardized PQC posture data for national benchmarking. Security engineers — auto-generated remediation 
+config, zero manual effort. 125M+ bank customers — financial data protected before quantum decryption becomes 
+viable.
+✓ What outcomes and advantages will it provide?
+Automated RBI compliance reports (saves 76% of manual audit effort). Detection-to-patch in under 48 hours via AI-
+generated PRs. Full CBOM in CycloneDX format ready for any regulatory submission. Scalable from 1 bank to all 
+PSBs with no infrastructure changes needed.
+5
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 6 =====
+Feasibility and Scalability
+• Feasibility
+✓ All core data sources are free and public: crt.sh CT logs, CISA KEV, NIST NVD, Shodan free tier — zero licensing 
+cost.
+✓ No agent installation on PNB infrastructure required. Phase 1 is entirely external scan-based, deployable within 
+hours.
+✓ Standard technology stack (Python + React + PostgreSQL) buildable and maintained by a small team with no 
+exotic dependencies.
+✓ Working prototype with all 6 required modules demonstrated, faithfully matching the provided prototype 
+specification.
+• Scalability
+✓ Phase 1 (0–3 months): PNB pilot — validate on 212,000+ public-facing assets.
+✓ Phase 2 (3–9 months): Extend to all 12 Public Sector Banks. Cross-bank PQC risk index for RBI.
+✓ Phase 3 (9–18 months): Private banks, NBFCs, insurance. CERT-In integration. National PQC Readiness Index.
+✓ Phase 4 (18–36 months): ASEAN central bank licensing. Regional quantum readiness regulatory framework.
+6
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 7 =====
+Potential Challenges
+✓ Risk: False Positive Rate in Shadow Asset Scanning
+Mitigation: 3-tier verification workflow: automated flag → SSLyze deep probe → analyst confirmation, matching the False 
+Positive / Confirmed / Ignore workflow in the prototype specification.
+✓ Risk: Rate Limiting on Free Intelligence API Tiers
+Mitigation: Distributed scan scheduling across 24-hour windows with caching layer. Enterprise API agreements planned 
+from Phase 2 rollout.
+✓ Risk: Access to Internal PNB Infrastructure
+Mitigation: Phase 1 operates purely on public-facing surface — zero internal access required. Read-only SPAN port 
+agent proposed only for optional Phase 2 internal scanning.
+✓ Risk: AI-Generated Remediation Config Accuracy
+Mitigation: Human-in-the-loop approval gate — all auto-generated configs require SecOps team approval via 
+WhatsApp/email before any deployment. Rollback procedure included in every PR.
+7
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 8 =====
+Prototype or Demo Workflow
+✓ Implemented Modules (all 6 per prototype specification)
+•  Home Dashboard — live activity feed, shadow asset alerts, CBOM summary, cyber rating, PQC posture overview
+•  Asset Inventory — full asset registry with Quantum Clock™ countdown and risk classification per asset
+•  Asset Discovery — Domain / SSL / IP & Subnet / Software tabs with network graph visualization
+•  CBOM (Cryptographic Bill of Materials) — key length distribution, cipher usage, CycloneDX export
+•  Posture of PQC — Elite / Standard / Legacy / Critical tier classification with migration sequencing plan
+•  Cyber Rating — transparent 0–1000 score with factor breakdown and RBI tier mapping
+•  Reporting — Executive, Scheduled, and On-Demand reports with RBI circular auto-mapping
+8
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 9 =====
+Future Roadmap
+• Next Steps for Development and Deployment
+✓ Phase 1 — Hackathon: Complete 6-module working prototype. Shadow asset detection. HNDL exposure 
+calculator. CycloneDX CBOM. RBI circular mapping.
+✓ Phase 2 — Pilot (0–3 months): Deploy at PNB on 212,000+ public assets. WhatsApp alerting live. AI config PR 
+generation and approval workflow.
+✓ Phase 3 — PSB Rollout (3–9 months): Extend to all 12 Public Sector Banks. Cross-bank quantum risk index 
+submitted to RBI. CERT-In integration.
+✓ Phase 4 — National Scale (9–18 months): Private banks and NBFCs. National PQC Readiness Index. Mobile 
+CISO dashboard. OSCAL compliance export.
+• Long-Term Enhancements
+✓ ASEAN central bank licensing — regional quantum readiness standard.
+✓ AI autonomous patching — fully automated PQC migration with zero human intervention.
+✓ Quantum-safe certificate issuance integrated with PNB's existing PKI infrastructure.
+9
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services
+
+===== PAGE 10 =====
+Conclusion
+Why CipherSense should be chosen:
+✓ Directly addresses the hackathon goal — fully implements all 6 required modules per the prototype specification with 
+a working demo.
+✓ Goes beyond the spec with three unique features: Shadow Asset Detection, Quantum Clock™ countdown, and HNDL 
+Exposure Calculator — none of which any competing tool currently offers.
+✓ Generates RBI-circular-mapped compliance reports automatically, reducing audit effort by an estimated 76% and 
+giving PNB a board-ready document after every scan.
+✓ Built with a feasible, open-source stack deployable on PNB's infrastructure within weeks — no vendor lock-in, no 
+proprietary dependencies.
+✓ Scalable from a single bank to a national PQC readiness platform for all 12 PSBs, with a clear roadmap submitted to 
+RBI.
+"We didn't build a scanner. We built your quantum readiness audit team."
+10
+PNB’s CyberSecurity Hackathon-2026
+An Initiative of Government of India,
+Ministry of Finance, Department of Financial Services

@@ -1,0 +1,432 @@
+PAGES: 10
+
+===== PAGE 1 =====
+Software Requirements Specification
+CipherSense
+Autonomous Quantum Readiness and Cryptographic Intelligence Platform for Banking
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 1
+Document Title CipherSense - Software Requirements Specification
+Version 1.0
+Date March 2026
+Team Name Spammers
+Hackathon PNB Cybersecurity Hackathon 2026
+Organization Punjab National Bank, in collaboration with IIT Kanpur
+Status Final - Ready for Submission
+Classification Confidential
+Member 1 Snehasis Bar IIEST 
+SHIBPUR 
+Team Lead
+Member 2 Bikram Das IIEST 
+SHIBPUR 
+Developer 
+Member 3 Pallab Dey IIEST 
+SHIBPUR 
+Tester
+
+===== PAGE 2 =====
+1. Introduction
+1. Purpose
+This document defines the Software Requirements Specification (SRS) for CipherSense. It covers all functional
+requirements, non-functional requirements, system architecture, and data requirements. It is intended for use by the
+development team and hackathon judges.
+1. Scope
+CipherSense is a web-based platform covering the following six modules as per the prototype specification:
+- Asset Discovery - domains, SSL certificates, IP/subnets, software with New/Confirmed/False Positive workflow
+- Asset Inventory - centralised cryptographic asset registry with risk classification
+- CBOM - CycloneDX-format Cryptographic Bill of Materials with cipher and certificate analysis
+- Posture of PQC - Elite, Standard, Legacy, Critical tier classification dashboard
+- Cyber Rating - 0 to 1000 enterprise score (Legacy below 400, Standard 400 to 700, Elite -PQC above 700)
+- Reporting - Executive, Scheduled, and On -Demand reports with RBI circular auto -mapping
+Additional innovations beyond the specification: Shadow Asset Detection, Harvest Window Calculator, and AI -generated 
+server-specific remediation configurations.
+1.3 Definitions
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 2
+Term Definition
+PQC Post-Quantum Cryptography - algorithms resistant to quantum computer attacks
+CBOM Cryptographic Bill of Materials - structured inventory of cryptographic components
+HNDL Harvest Now, Decrypt Later - capturing encrypted traffic today for future quantum decryption
+CT Logs Certificate Transparency Logs - public record of all SSL/TLS certificates ever issued
+Harvest Window Duration in years for which an asset has run vulnerable cryptography and been potentially harvestable
+Shadow Asset Internet-facing asset found in CT logs but absent from the bank's internal inventory
+Quantum Clock Estimated years remaining until an asset's cryptography becomes quantum -decryptable
+CISA KEV CISA Known Exploited Vulnerabilities - live threat intelligence feed
+CycloneDX OWASP standard format for Software and Cryptographic Bill of Materials
+RBI Reserve Bank of India
+SSLyze Python library for TLS/SSL server configuration analysis
+1.4 References
+- NIST Post-Quantum Cryptography Standards - FIPS 203, FIPS 204, FIPS 205 
+(2024)
+- CycloneDX Cryptographic Bill of Materials Specification v1.6
+- RBI Cybersecurity Framework for Banks - RBI/2023-24/101
+- PNB Cybersecurity Hackathon 2026 Prototype Specification Document
+- CISA Post-Quantum Cryptography Initiative Guidelines
+
+===== PAGE 3 =====
+2. System Overview
+1. Product Description
+CipherSense is a standalone web-based security intelligence platform. In Phase 1, it operates externally to the bank's
+infrastructure with no agent installation required. It uses free public threat intelligence APIs and produces outputs ready for
+bank security and compliance teams.
+1. System Architecture
+The system is organised into four processing layers:
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 3
+Layer Components Output
+Layer 1 - Discovery SSLyze, Nmap, crt.sh CT Logs API, DNS enumeration Asset inventory with first -seen dates
+Layer 2 - Intelligence CBOM Engine (CycloneDX), Harvest Window 
+Calculator, CISA KEV, Shodan
+CBOM and exposure duration per asset
+Layer 3 - Scoring PQC Posture Analyser, Cyber Rating 
+Engine, Migration Adviser
+Tier classification, 0-1000 score, config
+Layer 4 - Presentation React Dashboard, Reporting Engine, Email 
+and WhatsApp Alerts
+Dashboard, PDF reports, notifications
+2.3 Technology Stack
+Category Technology Purpose
+Scanner Python 3.11, SSLyze, Nmap, Scapy TLS/SSL analysis and network scanning
+Threat Intel crt.sh API, CISA KEV, Shodan, NIST NVD Certificate history, CVE correlation, exposure data
+Backend FastAPI (Python) REST API and WebSocket server
+Database PostgreSQL 15+ Relational storage for assets, certificates, cipher suites
+Frontend React, Next.js, Tailwind CSS, D3.js Dashboard and force-directed asset graph
+CBOM CycloneDX Python Library Standards-compliant CBOM generation and export
+AI Config Claude API / GPT -4o API Server-specific remediation configuration generation
+Alerts WhatsApp Business API, Email SMTP Approval gate notifications and report delivery
+2.4 Data Flow
+Domain or IP input is provided via dashboard or configuration file. The Asset Discovery Engine scans using Nmap and
+SSLyze and queries crt.sh for certificate transparency data. Shadow Asset Detector cross-references results against the
+internal inventory. TLS, certificate, and cipher data is written to the PostgreSQL Asset Inventory. The CBOM Generator
+produces a CycloneDX-compliant output. The PQC Posture Analyser classifies each asset into a tier. The Harvest Window
+Calculator uses certificate history and CISA KEV data to calculate exposure duration. The Cyber Rating Engine aggregates
+all scores into a 0 to 1000 rating. The Migration Adviser generates server-specific configuration via the AI module. All configs
+require SecOps approval before deployment. The Dashboard and Reporting Engine read all processed data and produce
+outputs.
+
+===== PAGE 4 =====
+3. Functional Requirements
+Each requirement is identified as FR -[Module]-[Number]. Priority levels: Critical (must have), High (core feature), Medium 
+(enhancement).
+1. Asset Discovery Engine
+Matches prototype specification: Domains, SSL, IP Address/Subnets, and Software tabs with New, False Positive, 
+Confirmed, and All sub-filters.
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 4
+ID Requirement Priority
+FR-AD-01 Enumerate all subdomains of a target domain using DNS brute -force and crt.sh 
+certificate transparency API
+Critical
+FR-AD-02 Domains tab shows: Detection Date, Domain Name, Registration Date, Registrar, 
+Company Name
+Critical
+FR-AD-03 SSL tab shows: Detection Date, SHA Fingerprint, Valid From, Common Name, 
+Company Name, Certificate Authority
+Critical
+FR-AD-04 IP/Subnets tab shows: Detection Date, IP Address, Ports, Subnet, ASN, Netname, 
+Location, Company
+Critical
+FR-AD-05 Software tab shows: Detection Date, Product, Version, Type, Port, Host, Company Name Critical
+FR-AD-06 Each tab must implement New, False Positive, Confirmed, and All filter workflow Critical
+FR-AD-07 Render interactive force-directed D3.js network graph of discovered asset relationships High
+FR-AD-08 Search bar accepting domain, URL, or indicator of compromise with time period date 
+range filter
+High
+FR-AD-09 Distribute scan requests across 24 -hour windows to comply with free API tier rate limits High
+3.2 Asset Inventory
+ID Requirement Priority
+FR-AI-01 Store all assets in PostgreSQL with domain, IP address, service type, TLS version, cipher
+suite, certificate authority, issuance date, expiry date, first-seen date, risk tier, and
+shadow asset flag
+Critical
+FR-AI-02 Display inventory table with columns: Asset Name, URL, IPv4, IPv6, Type, Owner, Risk 
+level, Certificate Status, Key Length, Last Scan
+Critical
+FR-AI-03 Show summary statistics: Total Assets, Public Web Apps, APIs, Servers, 
+Expiring Certificates, High Risk Assets count
+Critical
+FR-AI-04 Display Asset Type Distribution chart, Risk Distribution chart, Certificate Expiry Timeline, 
+IP Version Breakdown
+High
+FR-AI-05 Show Nameserver Records table and Crypto and Security Overview table per domain High
+FR-AI-06 Show Geographic Asset Distribution map High
+FR-AI-07 Display Quantum Clock value per asset - estimated years until the asset's cryptography 
+is quantum-decryptable
+Critical
+FR-AI-08 Live activity feed showing recent scans, cipher drift alerts, and new asset detections High
+
+===== PAGE 5 =====
+3.3 CBOM (Cryptographic Bill of Materials)
+Matches prototype: summary statistics, Key Length Distribution chart, Cipher Usage table, Top Certificate Authorities panel, 
+and Encryption Protocols chart.
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 5
+ID Requirement Priority
+FR-CB-01 Display summary: Total Applications, Sites Surveyed, Active Certificates, Weak 
+Cryptography count, Certificate Issues
+Critical
+FR-CB-02 Render Key Length Distribution bar chart showing distribution across all key sizes 
+(4096, 3078, 2048, etc.)
+Critical
+FR-CB-03 Display Cipher Usage table with cipher suite names and asset counts per suite Critical
+FR-CB-04 Display Top Certificate Authorities panel showing DigiCert, Thawte, Let's Encrypt, 
+COMODO with usage counts
+Critical
+FR-CB-05 Display Encryption Protocols donut chart showing TLS version distribution across all assets Critical
+FR-CB-06 Show per-application table: Application, Key Length, Cipher Suite, Certificate Authority Critical
+FR-CB-07 Highlight quantum-unsafe cipher suites such as TLS_RSA_WITH_DES_CBC_SHA in red Critical
+FR-CB-08 Generate CycloneDX v1.6 compliant CBOM export in JSON and XML formats Critical
+FR-CB-09 Include RBI circular reference and compliance status fields in every CBOM entry High
+3.4 Posture of PQC
+Matches prototype: PQC Compliance Dashboard with classification grade chart, Application Status pie chart, Risk Overview 
+matrix, per-asset PQC support indicator, and Improvement Recommendations.
+ID Requirement Priority
+FR-PQ-01 Display header percentages: Elite -PQC Ready, Standard, Legacy, and Critical Apps count Critical
+FR-PQ-02 Render Assets by Classification Grade bar chart showing counts for Elite, Critical, 
+and Standard
+Critical
+FR-PQ-03 Render Application Status pie chart showing Elite -PQC Ready, Standard, Legacy, 
+and Critical percentages
+Critical
+FR-PQ-04 Display Risk Overview matrix with High Risk, Medium Risk, and Safe or No Risk grid Critical
+FR-PQ-05 List each asset with PQC Support indicator - tick for supported, cross for not supported Critical
+FR-PQ-06 Show App Details panel with Owner, Exposure, TLS type, Score, and Status per 
+selected asset
+High
+FR-PQ-07 Display Improvement Recommendations: Upgrade to TLS 1.3 with PQC, Implement Kyber 
+for Key Exchange, Update Cryptographic Libraries, Develop PQC Migration Plan
+Critical
+FR-PQ-08 Apply exact tier criteria - Elite: TLS 1.2 or 1.3, AES -GCM or ChaCha20, ECDHE, certificate 
+above 2048-bit, HSTS enabled. Standard: TLS 1.2, key above 2048 -bit. Legacy: TLS 1.0 
+or
+1.1 or weak ciphers. Critical: SSL v2 or v3 or key below 1024 -bit
+Critical
+
+===== PAGE 6 =====
+3.5 Cyber Rating
+Matches prototype: consolidated 755/1000 Elite -PQC score, tier table, and per -URL PQC score 
+table.
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 6
+ID Requirement Priority
+FR-CR-01 Calculate enterprise Cyber Rating 0 to 1000 as: TLS Security Score (0 -250) + Cipher 
+Strength Score (0-250) + Certificate Health Score (0 -250) + PQC Readiness Score (0 -
+250)
+Critical
+FR-CR-02 Display consolidated score with tier badge: Legacy below 400, Standard 400 to 
+700, Elite-PQC above 700
+Critical
+FR-CR-03 Display tier reference table with status icons for Legacy, Standard, Elite -PQC, and 
+Maximum Score after normalisation as 1000
+Critical
+FR-CR-04 Display per-URL PQC Score table listing individual asset scores alongside the 
+enterprise score
+Critical
+FR-CR-05 Apply shadow asset penalty of minus 15 points per unconfirmed shadow asset, capped 
+at minus 75
+High
+FR-CR-06 Apply Harvest Window penalty of minus 10 points per year of exposure beyond 3 years High
+FR-CR-07 Display full score factor breakdown showing contribution and deduction of each component High3.6 Reporting
+Matches prototype: three report types accessible from the Reporting home screen - Executives Reporting, Scheduled 
+Reporting, and On-Demand Reporting.
+ID Requirement Priority
+FR-RP-01 Reporting home displays three options: Executives Reporting, Scheduled 
+Reporting, On-Demand Reporting
+Critical
+FR-RP-02 Scheduled Reporting form includes: Report Type dropdown, Frequency (Weekly or 
+Monthly), Select Assets, Include Sections checkboxes (Discovery, Inventory, CBOM, PQC 
+Posture, Cyber Rating), Schedule Date and Time in IST, Delivery Options (Email, Save to 
+Location, Download Link)
+Critical
+FR-RP-03 On-Demand Reporting includes: Report Type selector covering Executive Reporting, Assets 
+Discovery, Assets Inventory, CBOM, Posture of PQC, Cyber Rating Tiers 1 to 4. Delivery 
+via Email, Save to /Reports/OnDemand/, or Slack Notification. File format PDF or CSV. 
+Include Charts toggle. Password Protect toggle. Generate Report button.
+Critical
+FR-RP-04 All reports include RBI Circular Auto-Mapping: every finding mapped to the applicable 
+RBI circular reference, compliance status, and required action
+Critical
+FR-RP-05 Executive Report to be readable by non -technical audience: Cyber Rating, top 5 risks in 
+plain language, RBI compliance status summary
+High
+
+===== PAGE 7 =====
+4. Additional Innovation Modules
+The following three modules go beyond the base prototype specification and form the key differentiators of CipherSense.
+1. Shadow Asset Detection
+Identifies internet-facing assets present in certificate transparency logs but absent from the bank's internal asset inventory. 
+These assets are unmonitored and are typically the highest -risk items in a bank's public -facing infrastructure.
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 7
+ID Requirement Priority
+FR-SA-01 Cross-reference CT log discovery results against the bank's uploaded internal asset 
+inventory to identify shadow assets
+Critical
+FR-SA-02 Flag all shadow assets with Critical risk tier and generate an immediate dashboard alert Critical
+FR-SA-03 Record the earliest certificate issuance date for each shadow asset as its first -seen date 
+for Harvest Window calculation
+Critical
+FR-SA-04 Implement 3-tier confirmation: Automated Flag, then SSLyze Deep Probe, then 
+Analyst Confirmation - matching the False Positive/Confirmed/Ignore workflow in the 
+prototype
+High
+4.2 Harvest Window Calculator
+Calculates how many years of encrypted traffic per asset is already potentially stored by adversaries for future quantum 
+decryption. This makes the HNDL threat measurable and specific rather than theoretical.
+ID Requirement Priority
+FR-HW-01 Calculate Harvest Window as: today's date minus the earliest date the asset ran 
+vulnerable cryptography, sourced from CT log certificate history
+Critical
+FR-HW-02 Calculate Quantum Decryption Estimate Year using algorithm strength against the 
+NIST quantum capability projection timeline
+Critical
+FR-HW-03 Classify asset traffic sensitivity as Critical (VPN, SWIFT, payment API), High 
+(authentication, banking portal), or Medium (public web)
+High
+FR-HW-04 Generate per-asset Harvest Window Report showing: asset name, algorithm, first 
+exposure date, years of exposure, traffic classification, quantum decryption estimate, and 
+recommended action
+Critical
+FR-HW-05 Cross-reference each vulnerable asset against the CISA Known Exploited 
+Vulnerabilities database
+High
+4.3 PQC Migration Adviser
+Produces server-specific deployable configuration code for each vulnerable asset. The output is not generic advice but 
+actual ready-to-review server configuration tailored to the detected server environment.
+ID Requirement Priority
+FR-MA-01 Detect web server type (nginx, Apache, IIS, OpenResty) from HTTP response headers 
+and service fingerprinting
+Critical
+FR-MA-02 Generate complete TLS 1.3 with PQC -hybrid cipher (X25519Kyber768) configuration via 
+AI API, tailored to the detected server type
+Critical
+FR-MA-03 All generated configurations require explicit SecOps team approval via WhatsApp or 
+email before deployment
+Critical
+FR-MA-04 Every generated configuration must include a rollback procedure and NIST 
+algorithm reference comment
+High
+FR-MA-05 Maintain a prioritised migration queue ordered by: risk tier score multiplied by harvest 
+window years, divided by migration complexity score
+High
+
+===== PAGE 8 =====
+5. Non-Functional Requirements
+ID Category Requirement Target
+NFR-01 Performance Full scan of 10,000 assets Under 4 hours
+NFR-02 Performance Dashboard page load time Under 2 seconds
+NFR-03 Performance CBOM generation for 10,000 assets Under 5 minutes
+NFR-04 Performance AI configuration generation per asset Under 30 seconds
+NFR-05 Scalability Maximum asset coverage for PNB full -scale deployment 212,000 or more assets
+NFR-06 Scalability Concurrent dashboard users supported 50 users
+NFR-07 Availability Platform uptime during active scan cycles 99.5 percent or above
+NFR-08 Reliability Auto-retry of failed scans using exponential backoff Maximum 3 retries
+NFR-09 Security All API keys stored in environment variables only Zero keys in source code
+NFR-10 Security All data in transit must be encrypted TLS 1.3 only
+NFR-11 Security All data at rest must be encrypted AES-256
+NFR-12 Security Dashboard authentication mechanism JWT with 1-hour token expiry
+NFR-13 Accuracy Shadow asset detection false positive rate Below 5 percent
+NFR-14 Accuracy TLS analysis accuracy compared to manual SSLyze scan 99 percent or above
+NFR-15 Compliance CBOM output must pass schema validation CycloneDX v1.6 - 100 
+percent valid
+NFR-16 Portability System deployment method Docker Compose, single 
+command
+NFR-17 Usability Time for a new engineer to complete first scan unaided Under 30 minutes
+NFR-18 Maintainability Code test coverage across all functional modules 80 percent or above
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 8
+
+===== PAGE 9 =====
+6. External Interface Requirements
+1. External API Integrations
+API Source Auth Purpose
+crt.sh CT Logs crt.sh (public) None Certificate transparency log queries for shadow 
+asset detection and history
+CISA KEV cisa.gov (public) None Known exploited vulnerability correlation
+Shodan API api.shodan.io API Key Historical service banner and exposure data
+NIST NVD services.nvd.nist.gov (public) None CVE database for vulnerability scoring
+Claude or GPT-4o api.anthropic.com or 
+api.openai.com
+API Key Server-specific configuration generation
+WhatsApp Business Meta Business API v18 or 
+later
+OAuth Token SecOps approval gate notifications
+6.2 User Interface Requirements
+- Web-based React dashboard - no desktop client required
+- D3.js force-directed graph for asset topology visualisation as shown in the prototype
+- Risk colour coding: Critical in red, Legacy in orange, Standard in yellow, Elite in 
+green
+- All charts must render within 1 second of data load
+- Layout must be responsive and functional on desktop and tablet screens
+7. Data Requirements
+1. Core Database Tables (PostgreSQL)Table Key Fields
+assets id, domain, ip_address, service_type, server_software, first_seen_date, last_scanned, 
+shadow_asset (boolean), shadow_status (flagged, confirmed, false_positive), risk_tier, pqc_ready, 
+quantum_clock_years, harvest_window_years, cyber_rating
+certificates id, asset_id (foreign key), common_name, issuer_ca, issued_date, expiry_date, 
+key_algorithm, key_length, signature_algorithm, quantum_safe (boolean)
+cipher_suites id, asset_id (foreign key), tls_version, cipher_name, key_exchange, authentication, encryption, 
+mac, quantum_safe (boolean)
+cbom_entries id, asset_id (foreign key), scan_cycle_id (foreign key), cyclonedx_json, 
+rbi_circular_ref, rbi_compliance_status, rbi_required_action, generated_at
+scan_cycles id, started_at, completed_at, assets_scanned, new_shadow_assets, 
+cyber_rating_before, cyber_rating_after
+7.2 Data Retention Policy
+- Asset scan history retained for a minimum of 24 months
+- CBOM records retained indefinitely for compliance audit trail
+- Generated configuration files retained until explicitly deleted by the SecOps 
+team
+- Scan logs retained for 12 months
+8. Security Requirements
+ID Requirement
+SEC-01 JWT-based authentication for all dashboard and API access. Token expiry 1 hour. Refresh token expiry 7 days.
+SEC-02 Role-based access control: Admin (full access), Analyst (scan and view), Viewer (reports only), CISO 
+(executive reports only).
+SEC-03 All communications encrypted with TLS 1.3. HTTP redirected to HTTPS. HSTS enforced on all endpoints.
+SEC-04 All PostgreSQL data encrypted at rest using AES -256. Backups encrypted before storage.
+SEC-05 All third-party API keys stored in environment variables or a secrets manager. Keys must never appear in 
+source code, logs, or database.
+SEC-06 Scanning permitted only for domains in an Admin -approved target list. Wildcard scanning requires explicit approval.
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 9
+
+===== PAGE 10 =====
+ID Requirement
+SEC-07 No auto-generated configuration may be deployed without explicit human approval. Approval is logged with 
+approver identity and timestamp.
+SEC-08 All user actions, scan initiations, configuration approvals, and report exports logged with timestamp and user ID.
+SEC-09 All API inputs validated and sanitised. SQL injection and XSS protection enforced on all endpoints.
+SEC-10 API endpoints rate-limited to 100 requests per minute per authenticated user.
+9. Constraints and Assumptions
+1. Constraints
+- Phase 1 is limited to external public-facing asset scanning only. Internal network scanning requires Phase 2 with 
+explicit bank authorisation.
+- Free API tier rate limits impose distributed scan scheduling constraints.
+- Harvest Window calculation accuracy is limited to certificate transparency log availability. Pre -2013 certificates may 
+have incomplete history.
+- AI-generated configurations are subject to API availability. Manual templates are used as fallback.
+- CycloneDX compatibility must be maintained for version 1.5 and version 1.6 minimum.
+9.2 Assumptions
+- Target bank has authorised external scanning of its public domains and IP ranges prior to deployment.
+- SecOps team has WhatsApp Business API or email configured for approval gate notifications.
+- PostgreSQL server has a minimum of 50 GB storage for PNB -scale deployment of 212,000 or more assets.
+- NIST PQC standards FIPS 203, FIPS 204, and FIPS 205 are used as the definitive quantum -safe 
+classification reference.
+- RBI cybersecurity circular database is maintained and updated as new circulars are issued.
+10. Glossary
+Term Definition
+AES-256 Advanced Encryption Standard with 256 -bit key. Considered quantum-resistant as 
+Grover's algorithm only reduces effective key length to 128 bits.
+CRYSTALS-Kyber (FIPS 203) NIST-standardised post-quantum key encapsulation mechanism. Recommended replacement 
+for RSA and ECDH key exchange.
+CRYSTALS-Dilithium (FIPS 204) NIST-standardised post-quantum digital signature algorithm. Recommended replacement 
+for RSA and ECDSA signatures.
+CycloneDX OWASP open standard for Software Bill of Materials and Cryptographic Bill of Materials.
+ECC Elliptic Curve Cryptography. Quantum-vulnerable public -key algorithm broken by 
+Shor's algorithm.
+Harvest Window CipherSense metric: years of encrypted traffic from an asset already potentially stored 
+by adversaries for future quantum decryption.
+Quantum Clock CipherSense metric: estimated years remaining until a specific asset's cryptography 
+becomes decryptable by a quantum computer.
+RSA Rivest-Shamir-Adleman public -key cryptosystem. Quantum-vulnerable. Estimated breakable 
+for RSA-2048 by 2031 to 2033.
+Shadow Asset Internet-facing asset that appears in certificate transparency logs but is absent from the 
+bank's internal asset inventory.
+Shor's Algorithm Quantum algorithm that solves integer factorisation and discrete logarithm in polynomial 
+time, breaking RSA and ECC.
+X25519Kyber768 Hybrid key exchange combining classical X25519 ECDH with post -quantum CRYSTALS-
+Kyber for transition-period protection.
+End of Document | CipherSense SRS v1.0 | Team Spammers | PNB Cybersecurity Hackathon 2026 | 
+Confidential
+CipherSense | Software Requirements Specification | Team Spammers | PNB Cybersecurity Hackathon 2026 Page 10

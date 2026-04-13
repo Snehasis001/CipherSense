@@ -1,0 +1,12 @@
+{
+  "name": "ciphersense-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CipherSense hackathon prototype local dev server",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js",
+    "backend": "powershell -ExecutionPolicy Bypass -File .\\backend.ps1",
+    "start:all": "powershell -ExecutionPolicy Bypass -File .\\start-all.ps1"
+  }
+}
