@@ -2277,10 +2277,29 @@ async def run_scan(payload: ScanRequest) -> dict[str, Any]:
             source_counts["seed"] = 2
 
     hostnames = prioritize_hostnames(discovered, target, base_domain, 1 if target_is_ip else scan_cap)
+    profile_scoped_matches = 0
+    profile_rescue_hosts_added: list[str] = []
     if not target_is_ip and profile_scope != "banking":
         scoped = [host for host in hostnames if host_matches_profile_scope(host, base_domain, profile_scope)]
+        profile_scoped_matches = len(scoped)
         if scoped:
             hostnames = scoped
+
+        # Keep resilient fallback seeds so profile scans do not fail just because
+        # profile-labeled subdomains are private/offline.
+        rescue_seed_set = {normalize_target(target)}
+        if base_domain and "." in base_domain:
+            rescue_seed_set.add(normalize_target(base_domain))
+            rescue_seed_set.add(normalize_target(f"www.{base_domain}"))
+
+        before_rescue = set(hostnames)
+        hostnames = prioritize_hostnames(
+            set(hostnames) | rescue_seed_set,
+            target,
+            base_domain,
+            1 if target_is_ip else scan_cap,
+        )
+        profile_rescue_hosts_added = [host for host in hostnames if host in rescue_seed_set and host not in before_rescue]
     if not hostnames:
         hostnames = [target]
 
@@ -2467,6 +2486,8 @@ async def run_scan(payload: ScanRequest) -> dict[str, Any]:
                 "discoveredLinkHosts": len(linked_candidates),
                 "sourceCoverage": source_counts,
                 "validationMode": validation_mode,
+                "profileScopedMatches": profile_scoped_matches,
+                "profileScopeRescueHostsAdded": profile_rescue_hosts_added,
             },
         }
 
@@ -2575,6 +2596,8 @@ async def run_scan(payload: ScanRequest) -> dict[str, Any]:
             "candidatePool": len(discovered),
             "discoveredLinkHosts": len(linked_candidates),
             "sourceCoverage": source_counts,
+            "profileScopedMatches": profile_scoped_matches,
+            "profileScopeRescueHostsAdded": profile_rescue_hosts_added,
             "averageConfidence": avg_confidence,
             "confidenceDistribution": confidence_distribution,
             "validationMode": mode,

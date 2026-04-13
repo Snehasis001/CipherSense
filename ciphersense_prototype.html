@@ -2115,6 +2115,7 @@
         const confidence = result.summary?.averageConfidence;
         const linkHosts = result.summary?.discoveredLinkHosts;
         const sourceCoverage = result.summary?.sourceCoverage || {};
+        const rescueHostsAdded = result.summary?.profileScopeRescueHostsAdded || [];
         const normalizedResultAssets = (result.assets || []).map(normalizeAssetForUi);
         const profileAssets = scopeAssetsForProfile(normalizedResultAssets, state.activeQuickProfile);
         const profileMetricsMeta = state.activeQuickProfile === "banking"
@@ -2128,9 +2129,12 @@
         const confidenceText = typeof confidence === "number" ? ` AI confidence ${confidence}% (${result.summary?.validationMode || state.validationMode}).` : "";
         const retryNote = switchedTarget ? ` Profile host unavailable; scanned ${scannedTarget} instead.` : "";
         const rescueNote = rescueUsed ? " Auto-retry rescue mode engaged." : "";
+        const profileRescueNote = rescueHostsAdded.length
+          ? ` Profile fallback hosts used: ${rescueHostsAdded.join(", ")}.`
+          : "";
         const validationNote = validationFallbackUsed ? ` Validation fallback used: ${validationFallbackUsed}.` : "";
         const profileNote = state.activeQuickProfile !== "banking" ? ` ${state.activeQuickProfile.toUpperCase()} profile active.` : "";
-        document.getElementById("scanStatus").textContent = `Live scan completed for ${state.target}. Real assets discovered: ${result.assets.length}.${linkText}${sourceText} Profile score ${profileMetrics.score} (${profileMetrics.tier}).${confidenceText}${retryNote}${rescueNote}${validationNote}${profileNote}`;
+        document.getElementById("scanStatus").textContent = `Live scan completed for ${state.target}. Real assets discovered: ${result.assets.length}.${linkText}${sourceText} Profile score ${profileMetrics.score} (${profileMetrics.tier}).${confidenceText}${retryNote}${rescueNote}${profileRescueNote}${validationNote}${profileNote}`;
         updateQuickTargetMappings(state.target);
         document.querySelectorAll("#quickTargets .chip").forEach((chip) => chip.classList.toggle("active", chip.dataset.profile === state.activeQuickProfile));
         rerender();
