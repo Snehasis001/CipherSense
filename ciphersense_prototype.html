@@ -1584,7 +1584,7 @@
       }
       return [...new Set(bases)];
     }
-    async function apiRequest(path, options = {}, timeoutMs = 12000, markUnreachableOnFailure = true) {
+    async function apiRequest(path, options = {}, timeoutMs = 55000, markUnreachableOnFailure = true) {
       const bases = getApiBases();
       let lastError = null;
       for (const base of bases) {
@@ -1994,7 +1994,7 @@
                 includeAiDiscovery: false,
                 discoveryDepth: 1,
                 maxSubdomains: 14,
-                requestTimeoutMs: 9000
+                requestTimeoutMs: 45000
               };
               const strictRetry = await requestScan(candidate, strictFallback, "strict");
               if (isAcceptable(strictRetry)) {
@@ -2014,7 +2014,7 @@
                 includeAiDiscovery: false,
                 discoveryDepth: 1,
                 maxSubdomains: 20,
-                requestTimeoutMs: 9000
+                requestTimeoutMs: 45000
               };
               const quick = await requestScan(candidate, fastFallback, "fast");
               if (isAcceptable(quick)) {
@@ -2042,7 +2042,7 @@
             includeAiDiscovery: false,
             discoveryDepth: 1,
             maxSubdomains: 14,
-            requestTimeoutMs: 9000
+            requestTimeoutMs: 45000
           };
           const fastRescue = {
             includeCt: false,
@@ -2051,7 +2051,7 @@
             includeAiDiscovery: false,
             discoveryDepth: 1,
             maxSubdomains: 24,
-            requestTimeoutMs: 12000
+            requestTimeoutMs: 55000
           };
           const rescueConfig = state.validationMode === "strict" ? strictRescue : fastRescue;
           const rescueMode = state.validationMode === "strict" ? "strict" : "fast";
