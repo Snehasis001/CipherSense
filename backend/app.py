@@ -1991,6 +1991,39 @@ async def generate_ai_text(asset: dict[str, Any], mode: str) -> str:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# CRITICAL ALERT NOTIFICATION SYSTEM
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def dispatch_security_alert(asset: dict[str, Any], target: str) -> None:
+    """Simulate sending a priority alert to the bank's Security Operations Center (SOC)."""
+    webhook_url = os.getenv("SOC_WEBHOOK_URL", "")
+    shadow_status = "Shadow Asset" if asset.get('shadowAsset') else "Monitored Asset"
+    kev_matches = asset.get('cisaKevMatches', [])
+    vulns_count = len(asset.get("protocolVulnerabilities", [])) + len(kev_matches)
+    
+    message = (
+        f"🚨 CRITICAL NOTIFICATION 🚨\n\n"
+        f"Asset Exposed: {asset.get('url')} (Targeted: {target})\n"
+        f"Traffic Class: {asset.get('trafficClass')}\n"
+        f"Status: {shadow_status}\n"
+        f"Risk: Identified {vulns_count} active vulnerabilities (CISA KEVs: {len(kev_matches)}).\n"
+        f"Action Required: High priority investigation by engineering team."
+    )
+    
+    print(f"\n=======================================================")
+    print(f"[SOC NOTIFICATION SYSTEM] Dispatching notification to banking SOC for {asset.get('assetName')}...")
+    print(message)
+    print(f"=======================================================\n")
+    
+    if webhook_url:
+        try:
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                await client.post(webhook_url, json={"text": message})
+        except Exception as e:
+            print(f"[SOC NOTIFICATION SYSTEM] Failed to reaching webhook: {e}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # API ENDPOINTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -2351,6 +2384,11 @@ async def run_scan(payload: ScanRequest) -> dict[str, Any]:
         risk_multiplier = {"Critical": 10, "Legacy": 7, "Standard": 3, "Elite": 1}.get(asset["riskTier"], 5)
         complexity = {"VPN Gateway": 8, "SWIFT Gateway": 9, "Payment Gateway": 8, "API": 5, "Public Web App": 3, "Server": 4}.get(asset.get("type", "Server"), 5)
         asset["migrationPriority"] = round((risk_multiplier * max(1, harvest)) / max(1, complexity), 2)
+        
+        # Dispatch notification for high-risk exposures
+        if (asset["shadowAsset"] and asset["trafficClass"] == "Critical") or len(kev_matches) > 0:
+            asyncio.create_task(dispatch_security_alert(asset, target))
+
 
     # ── Confidence Scoring ────────────────────────────────────────────────
     mode = validation_mode
